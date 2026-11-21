@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"
+	xmlns:xad="http://uri.etsi.org/01903/v1.1.1#" xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
+	xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	xmlns="http://www.minefi.gouv.fr/cp/demat/docbudgetaire"
+	targetNamespace="http://www.minefi.gouv.fr/cp/demat/docbudgetaire"
+	elementFormDefault="qualified" xmlns:z="odm:enrichissement">
+	<xs:include schemaLocation="CommunAnnexe.xsd"/>
+	<xs:complexType name="TNPNRUS">
+		<xs:sequence>
+			<xs:element name="NPNRU" type="TNPNRU" minOccurs="1" maxOccurs="unbounded"/>
+		</xs:sequence>
+	</xs:complexType>
+	<xs:complexType name="TNPNRU">
+		<xs:sequence>
+			<xs:element name="NumConvention" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>N° convention NPNRU</z:libelle>
+						<z:description><![CDATA[<html>Numéro de convention NPNRU.<br/><br/><b><u>Attention :</u></b> Ce champ est utilisé pour le regroupement dans l’état synthétique et dans l’état détaillé.</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="DetConvOpe" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Detail convention</z:libelle>
+						<z:description><![CDATA[<html>Clé de regroupement pour le détail de convention NPRNU (NumConvention/CodNatOpe/IDTOP)</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="CodNatOpe" type="ATCodNatOpe" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Nature de l'opération (selon nomenclature)</z:libelle>
+						<z:description><![CDATA[<html>Nature de l'opération (selon nomenclature).<br/><br/><b><u>Attention :</u></b> Ce champ est utilisé pour le regroupement dans l’état synthétique et dans l’état détaillé.</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="IDTOP" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>IDTOP</z:libelle>
+						<z:description><![CDATA[<html>IDTOP (identifiant de l'opération).<br/><br/><b><u>Attention :</u></b> Ce champ est utilisé pour le regroupement dans l’état détaillé.</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="LibOperation" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Intitulé opération</z:libelle>
+						<z:description><![CDATA[<html>Intitulé de l'opération</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="MaitriseOuvrage" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Maitrise d'ouvrage</z:libelle>
+						<z:description><![CDATA[<html>Identification du ou des maitres d'ouvrage</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="Communes" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Communes</z:libelle>
+						<z:description><![CDATA[<html>Identification du ou des communes concernée(s) par l'opération</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="QPV" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Quartier prioritaire de la ville</z:libelle>
+						<z:description><![CDATA[<html>Identification des quartiers prioritaires de la ville concernés par l'opération</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="CodRD" type="ATCodRD" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Dépenses / Recettes</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="CodChap" type="Base_Texte30" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Chapitre</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="CodArt" type="Base_Texte30" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Article</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="MaitriseOeuvre" type="Base_Booleen" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Maîtrise d'œuvre assurée par la collectivité</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="LibFinanceurs" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Financeurs</z:libelle>
+						<z:description><![CDATA[<html>(Etat, Collectivités, Caisse des dépôts,….)</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="CumulEJ" type="Base_Montant" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Cumul engagements</z:libelle>
+						<z:description><![CDATA[<html>Ensemble des AP et AE ouverts sur l'opération, tous exercices confondus</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="MtEngaN" type="Base_Montant" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Total des engagements juridiques année N</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="CumulReal" type="Base_Montant" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Cumul réalisations</z:libelle>
+						<z:description><![CDATA[<html>Ensemble des crédits décaissés ou encaissés pour l'opération, tous exercices cumulés</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="MtCreditN" type="Base_Montant" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Réalisations année N</z:libelle>
+						<z:description><![CDATA[<html>Ensemble des crédits décaissés ou encaissés sur l'exercice budgétaire N pour la mise en œuvre de l'opération.</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+		</xs:sequence>
+	</xs:complexType>
+</xs:schema>

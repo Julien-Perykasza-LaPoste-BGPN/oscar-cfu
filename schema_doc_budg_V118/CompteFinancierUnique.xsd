@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns="http://www.minefi.gouv.fr/cp/demat/doccfu" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:vc="http://www.w3.org/2007/XMLSchema-versioning" xmlns:db="http://www.minefi.gouv.fr/cp/demat/docbudgetaire" xmlns:dc="http://www.minefi.gouv.fr/cp/demat/doccomptable" targetNamespace="http://www.minefi.gouv.fr/cp/demat/doccfu" elementFormDefault="qualified" vc:minVersion="1.1">
+    <xs:import namespace="http://www.minefi.gouv.fr/cp/demat/docbudgetaire" schemaLocation="./SchemaDocBudg/DocumentBudgetaire.xsd"/>
+    <xs:import namespace="http://www.minefi.gouv.fr/cp/demat/doccomptable" schemaLocation="./SchemaComptable/DocumentComptable.xsd"/>
+    <xs:include schemaLocation="./Signatures/Class_Signatures.xsd"/>
+    <xs:element name="CompteFinancierUnique">
+	
+        <!-- Màj 06/04/2020 : intégration du schéma DocumentBudgetaire v89 du 03/04/2020 + suppression contrôle sur Annexes -->	
+
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element ref="dc:DocumentComptable" minOccurs="0"/>
+                <xs:element ref="db:DocumentBudgetaire" minOccurs="0"/>
+                <xs:element name="Signatures" type="TSignatures"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

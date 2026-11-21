@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" 
+           xmlns:ds="http://www.w3.org/2000/09/xmldsig#" 
+		   xmlns="http://www.minefi.gouv.fr/cp/demat/doccfu"
+           targetNamespace="http://www.minefi.gouv.fr/cp/demat/doccfu"
+		   elementFormDefault="qualified">
+    
+    <xs:include schemaLocation="./Commun_Signature.xsd"/>
+    
+    <xs:complexType name="T_LigneSignatures">
+        <xs:attribute name="IntituleFonctionOrdonnateur" use="optional" type="xs:string"/>
+        <xs:attribute name="LibelleBudgetComptabilite" use="optional" type="xs:string"/>
+        <xs:attribute name="DateComptableSuperieur" use="optional" type="V_DateNullable"/>
+        <xs:attribute name="DateOrdonnateur"  use="optional" type="V_DateNullable"/>
+        <xs:attribute name="VilleComptable" use="optional" type="xs:string"/>
+        <xs:attribute name="VilleOrdonnateur"  use="optional" type="xs:string"/>
+        <xs:attribute name="NomOrdonnateur"  use="optional" type="xs:string"/>
+        <xs:attribute name="VilleComptableSuperieur" use="optional" type="xs:string"/>
+        
+    </xs:complexType>
+</xs:schema>

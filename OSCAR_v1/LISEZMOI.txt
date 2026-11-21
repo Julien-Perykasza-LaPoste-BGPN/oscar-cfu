@@ -1,0 +1,87 @@
+OSCAR v1 - Outil de Suivi Comptable et d'Administration des Reglements
+ASA de la Petite Choliere
+
+LANCER
+  Double-cliquez sur OSCAR.exe. L'application s'ouvre dans une fenetre
+  (Microsoft Edge ou Chrome requis, installes avec Windows).
+  Fermez la fenetre pour quitter : OSCAR s'arrete tout seul.
+
+PORTABLE
+  Copiez le dossier OSCAR_v1 complet (OSCAR.exe + schema_pes_5_30 + carte) ou vous voulez,
+  par exemple sur une cle USB. Vos donnees sont enregistrees dans le sous-dossier
+  OSCAR_donnees, cree au premier lancement : factures (avec leur fichier joint), mandats,
+  bordereaux, fournisseurs memorises, identifiants Helios et numeros de bordereau et de mandat.
+  Elles sont retrouvees a chaque ouverture : il n'y a rien a ressaisir.
+  Ne supprimez pas ce dossier. Pour sauvegarder votre travail, copiez-le.
+
+SUPPRESSION
+  Sur l'accueil (tableaux Factures, Mandats, Bordereaux) et sur l'ecran Factures, les boutons
+  "Modifier" et "Supprimer" permettent de corriger les elements. Une facture conserve sa piece
+  jointe si elle n'est pas remplacee. Les mandats se modifient depuis leur repartition; un
+  bordereau peut etre modifie tant que son PES n'a pas ete genere.
+  Une facture ou un mandat deja integre a un bordereau ne peut etre supprime qu'apres
+  suppression de ce bordereau. Supprimer un mandat conserve ses factures ; supprimer un
+  bordereau libere ses mandats.
+
+AFFICHAGE
+  OSCAR s'ouvre en fenetre maximisee. Appuyez sur F11 pour passer en plein ecran.
+
+PREMIERE UTILISATION
+  La saisie demarre directement sur Factures. Les controles s'affichent a chaque etape ;
+  un SIRET manquant est signale des la facture et peut etre ajoute avec "Modifier".
+  Factures -> Mandats ("Confirmer et creer le bordereau") -> Bordereau -> Recapitulatif.
+  Les informations du dossier (nom, adresse, ordonnateur, exercice, budget et presentation)
+  se modifient dans "Parametres", a gauche et sont memorisees sur cet appareil.
+  Le bloc "Parametres du flux PES V2" regroupe le codique (044017), le SIRET de l'ASA
+  (29440226800014), les codes Helios et la numerotation. Verifiez-les avec le comptable.
+  Renseignez le code collectivite et le code
+  budget PES (2 caracteres). L'identifiant budget 92900 ne peut pas remplacer le CodBud PES :
+  confirmez le code de 2 caracteres avec le comptable, puis cliquez sur "Generer le PES V2".
+  Les champs du flux PES V2 ont une bulle d'aide (survolez le "?").
+  Les numeros de bordereau et de mandat sont pre-remplis d'apres les bordereaux existants
+  (liste "Reprise de la numerotation" : suite du dernier bordereau connu de l'exercice,
+  debut d'exercice ou saisie manuelle). Verifiez-les aupres du comptable.
+  Le fichier XML est controle au schema PES V2 5.30 puis telecharge.
+
+CREER UN CFU
+  Depuis l'accueil, choisissez "Creer un CFU". Un parcours guide permet de saisir la partie
+  ordonnateur du budget principal M57 vote par nature :
+  1. Dossier : identite reprise de Parametres, service comptable et code technique de la
+     maquette TotEM. Les codes inconnus ne sont pas inventes.
+  2. Depenses et recettes : budget initial, modifications votees, realisations nettes des
+     annulations et restes a realiser. Ajoutez les lignes manquantes si besoin.
+  3. Resultats : reports anterieurs 001/002 et resultats calcules automatiquement.
+  4. Annexes : membres de l'ASA, patrimoine, personnel, emprunts, engagements, deliberation,
+     signataires et autres annexes du schema local. Choisissez sans objet apres verification,
+     saisie dans OSCAR, ou complement dans TotEM. Les annexes differees ne sont pas exportees
+     et sont mentionnees dans le rapport. La page de vote peut etre differee avant le vote.
+  5. Verification : exporter le XML ordonnateur, ou importer les etats du comptable pour
+     assembler le CFU. Le SIRET, l'exercice, le budget principal, M57 et le codique sont
+     controles ; les montants doivent encore etre rapproches avec le comptable.
+  Pour 2026 uniquement, les credits proposes proviennent de l'analyse du BP fourni :
+  depenses 15 975,48 EUR, recettes nouvelles 7 515,00 EUR et report R002 8 460,48 EUR.
+  Confirmez ces propositions avec les originaux votes et les modifications de l'annee.
+  Les comptes exacts restent a verifier. Aucune realisation n'est deduite des factures OSCAR
+  ni du budget previsionnel : laissez vide tant que le chiffre est inconnu, saisissez 0
+  seulement apres verification. Les reports ne sont pas des recettes nouvelles.
+  La saisie est memorisee sur cet appareil, separement pour chaque exercice de Parametres.
+  Le fichier du comptable doit etre reimporte apres fermeture. Un XML DocumentComptable
+  autonome ou un CFU contenant sa partie comptable est accepte ; les fichiers multibudgets
+  doivent etre remplaces par une extraction du seul budget concerne.
+  Telechargez aussi le rapport de preparation : il contient les controles, les annexes a
+  completer et une copie des saisies. Conservez-le confidentiellement s'il contient des
+  noms de proprietaires ou d'autres informations personnelles.
+  Les XML generes sont des brouillons non signes et non scelles. Le schema local V118 sert
+  de base aux champs ; OSCAR n'execute pas sa validation complete lors de l'export.
+  Confirmez la version de schema et la maquette de l'exercice, puis controlez dans TotEM.
+  Le bilan, le compte de resultat et la balance du comptable ne sont pas saisis ni
+  reconstitues par OSCAR. Le circuit officiel de consolidation, de vote et de transmission
+  du CFU reste necessaire.
+
+LIMITES
+  - Le fichier n'est pas signe electroniquement.
+  - Les codes tiers et le triplet de mandat sont a valider avec le comptable.
+  - La carte du quartier est stockee localement (dossier carte, imagerie IGN zoom 15 a 19) :
+    aucune connexion Internet n'est necessaire. Son perimetre est limite au quartier.
+  - Si Windows affiche un avertissement SmartScreen (application non signee),
+    choisissez "Informations complementaires" puis "Executer quand meme".

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="http://www.minefi.gouv.fr/cp/demat/doccfu"
+           targetNamespace="http://www.minefi.gouv.fr/cp/demat/doccfu" 
+           elementFormDefault="qualified">
+  
+  <xs:include schemaLocation="./Class_PageSignatures.xsd"/>
+  
+    <xs:complexType name="TSignatures">
+    	<xs:annotation><xs:documentation>Signature du compte de gestion</xs:documentation></xs:annotation>
+      <xs:sequence>
+        <xs:element name="PageSignatures" type="TPageSignatures" minOccurs="1" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="id" use="optional" type="xs:string"/>
+    </xs:complexType>
+</xs:schema>

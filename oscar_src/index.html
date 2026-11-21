@@ -1,0 +1,2563 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSCAR v1 | ASA de la Petite Cholière</title>
+  <link rel="stylesheet" href="/carte/leaflet/leaflet.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --forest: #254638;
+      --forest-deep: #17352b;
+      --mint: #f0f2e6;
+      --citrus: #c5d83b;
+      --ink: #232a25;
+      --muted: #686e63;
+      --line: #d9ddd2;
+      --canvas: #f7f7f1;
+      --amber: #85866a;
+      --amber-light: #f3f4df;
+      --danger: #a53d33;
+      --shadow: 0 18px 48px rgba(28, 54, 39, .08);
+      font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--canvas); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .app-shell { display: grid; grid-template-columns: 238px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar {
+      min-height: 100vh;
+      padding: 27px 18px 20px;
+      color: #fff;
+      background-color: var(--forest);
+      background-image: repeating-linear-gradient(135deg, transparent 0 18px, rgba(255,255,255,.025) 18px 19px);
+      display: flex;
+      flex-direction: column;
+    }
+    .brand { padding: 0 11px 26px; border-bottom: 1px solid rgba(255,255,255,.17); }
+    .brand-mark { display: inline-grid; place-items: center; width: 35px; height: 35px; border: 1px solid rgba(255,255,255,.54); border-radius: 9px; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+    .brand-name { margin: 18px 0 4px; font-family: Georgia, "Times New Roman", serif; font-size: 21px; line-height: 1.06; letter-spacing: 0; }
+    .brand-subtitle { margin: 0; color: #d1ded4; font-size: 12px; }
+    .nav-label { margin: 25px 11px 9px; color: #afc5b6; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .nav-list { display: grid; gap: 5px; }
+    .nav-button { width: 100%; padding: 11px 12px; color: #e4eee7; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; }
+    .nav-button:hover, .nav-button[aria-current="page"] { color: #fff; background: rgba(255,255,255,.12); }
+    .nav-button:disabled { color: rgba(255,255,255,.44); cursor: default; }
+    .sidebar-footer { margin-top: auto; padding: 15px 11px 0; color: #c6d6cb; border-top: 1px solid rgba(255,255,255,.16); font-size: 11px; line-height: 1.6; }
+    .sidebar-footer strong { color: #fff; font-weight: 600; }
+
+    main { min-width: 0; padding: 22px clamp(22px, 5vw, 66px) 36px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    .breadcrumb { color: var(--muted); font-size: 12px; }
+    .profile-pill { display: flex; align-items: center; gap: 9px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.7); color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .profile-dot { width: 7px; height: 7px; border-radius: 50%; background: #3e8b59; }
+    .screen { display: none; animation: appear .24s ease-out; }
+    .screen.active { display: block; }
+    @keyframes appear { from { opacity: .35; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow { margin: 0 0 9px; color: var(--amber); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(29px, 3vw, 38px); line-height: 1.1; font-weight: 500; letter-spacing: 0; }
+    .page-intro { margin: 10px 0 28px; color: var(--muted); font-size: 14px; }
+    .workspace { max-width: 920px; }
+    .home-actions { margin-bottom: 34px; }
+    .home-actions .section-heading { margin-top: 20px; }
+    .action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .action-card { display: flex; align-items: flex-start; gap: 12px; min-height: 100px; padding: 17px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); text-align: left; box-shadow: 0 3px 12px rgba(35,42,37,.035); transition: border-color .15s, transform .15s, box-shadow .15s; }
+    .action-card:hover { border-color: #9faa72; transform: translateY(-2px); box-shadow: var(--shadow); }
+    .action-icon { display: grid; flex: 0 0 34px; place-items: center; width: 34px; height: 34px; border-radius: 5px; background: var(--citrus); color: var(--forest-deep); font-size: 17px; font-weight: 700; }
+    .action-copy { display: grid; gap: 5px; min-width: 0; }
+    .action-copy strong { font-size: 12px; line-height: 1.3; }
+    .action-copy span { color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .status-stack { display: grid; gap: 26px; }
+    .status-section .section-heading { margin: 0 0 10px; }
+    .status-section .section-heading h2 { font-size: 13px; }
+    .status-section .table-wrap { min-height: 58px; }
+    .status-table th, .status-table td { padding: 10px 12px; }
+    .status-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 3px 8px; border-radius: 3px; background: var(--mint); color: var(--forest); font-size: 10px; font-weight: 650; white-space: nowrap; }
+    .status-badge.in-progress { background: #edf2cf; color: #4d5a19; }
+    .status-badge.complete { background: #e6eee8; color: #315942; }
+    .dashboard-empty { padding: 16px 12px; color: var(--muted); text-align: center; font-size: 11px; }
+    .board-choice { width: 18px; min-height: 18px; height: 18px; accent-color: var(--forest); }
+    .board-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+    .summary-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 24px; }
+    .summary-metric { padding: 14px; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
+    .summary-metric span { display: block; color: var(--muted); font-size: 10px; }
+    .summary-metric strong { display: block; margin-top: 8px; color: var(--forest); font-size: 17px; font-variant-numeric: tabular-nums; }
+    .check-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+    .check-item { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 5px; background: #fff; font-size: 11px; line-height: 1.45; }
+    .check-icon { flex: 0 0 20px; color: var(--forest); font-weight: 800; }
+    .check-item.failed { border-color: #dfb4aa; background: #fff7f5; color: #80392f; }
+    .check-item.failed .check-icon { color: #a53d33; }
+    .check-item.warn { border-color: #ecd7c6; background: var(--amber-light); color: #87491f; }
+    .check-item.warn .check-icon { color: #87491f; }
+    .export-panel { margin-top: 26px; padding: 18px; border-left: 4px solid var(--citrus); background: #fff; }
+    .export-panel h2 { margin: 0; font-size: 14px; }
+    .export-panel p { margin: 8px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .export-prerequisites { margin: 0 0 16px; padding-left: 18px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .export-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .pes-config { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; margin: 15px 0; padding: 14px; border: 1px solid var(--line); border-radius: 5px; background: #f8f9f4; }
+    .pes-config-note { grid-column: 1 / -1; margin: 0 !important; }
+    .signature-state { margin: 0 0 12px !important; color: #745523 !important; }
+    .signature-state.checked { color: var(--forest) !important; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px; border: 1px solid transparent; border-radius: 5px; background: var(--forest); color: #fff; font-weight: 650; font-size: 12px; transition: background .15s, transform .15s; }
+    .button:hover { background: var(--forest-deep); transform: translateY(-1px); }
+    .button-outline { background: #fff; color: var(--forest); border-color: var(--line); }
+    .button-outline:hover { background: var(--mint); }
+    .button:disabled { opacity: .43; cursor: not-allowed; transform: none; }
+    .stat-label { color: var(--muted); font-size: 11px; font-weight: 650; }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin: 30px 0 12px; }
+    .section-heading h2 { margin: 0; font-size: 14px; letter-spacing: 0; }
+    .section-heading span { color: var(--muted); font-size: 11px; }
+
+    .stepper { display: grid; grid-template-columns: repeat(3, 1fr); margin: 2px 0 28px; border-bottom: 1px solid var(--line); }
+    .step { position: relative; display: flex; align-items: center; gap: 9px; padding: 0 8px 13px 0; color: #89968e; font-size: 11px; }
+    .step-number { display: grid; flex: 0 0 23px; place-items: center; width: 23px; height: 23px; border: 1px solid #cbd6ce; border-radius: 50%; font-size: 10px; }
+    .step.current { color: var(--forest); font-weight: 700; }
+    .step.current .step-number { border-color: var(--forest); background: var(--forest); color: #fff; }
+    .step.done { color: var(--forest); }
+    .step.done .step-number { border-color: var(--forest); color: var(--forest); }
+    .form-panel { max-width: 740px; padding: 27px 30px 30px; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: var(--shadow); }
+    .form-panel h2 { margin: 0 0 5px; font-size: 15px; letter-spacing: 0; }
+    .form-panel .form-caption { margin: 0 0 24px; color: var(--muted); font-size: 11px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; }
+    .field { display: grid; gap: 7px; }
+    .field.full { grid-column: 1 / -1; }
+    label { color: #34443a; font-size: 11px; font-weight: 650; }
+    input, select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #cfd9d1; border-radius: 5px; outline: 0; background: #fff; color: var(--ink); font-size: 12px; }
+    input:focus, select:focus { border-color: #3b7554; box-shadow: 0 0 0 3px rgba(59,117,84,.13); }
+    .read-only { background: #f6f8f6; color: #4a5e50; }
+    .form-actions { display: flex; justify-content: space-between; gap: 12px; max-width: 740px; margin-top: 22px; }
+    .prototype-note { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 18px; padding: 7px 10px; border: 1px solid #ecd7c6; border-radius: 4px; background: var(--amber-light); color: #87491f; font-size: 10px; font-weight: 650; }
+    .invoice-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .invoice-toolbar h2 { margin: 0; font-size: 14px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 12px 14px; background: #f5f8f5; color: #64746a; font-size: 10px; font-weight: 700; }
+    td { padding: 13px 14px; border-top: 1px solid #e8ede9; color: #28382f; font-size: 11px; }
+    .amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .row-action { padding: 4px 7px; border: 0; border-radius: 4px; background: transparent; color: var(--danger); font-size: 10px; }
+    .row-action:hover { background: #fbefed; }
+    .row-action.edit { color: var(--forest); }
+    .row-actions { display: flex; justify-content: flex-end; gap: 4px; }
+    .stage-checks { margin-top: 20px; }
+    .stage-checks .section-heading { margin: 0 0 10px; }
+    .check-action { flex: 0 0 auto; margin-left: auto; }
+    .edit-focus { background: #f3f6e5; }
+    .assignment-select { min-width: 220px; }
+    .mandate-summary { display: grid; gap: 9px; }
+    .mandate-summary-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 5px; background: #fff; font-size: 11px; }
+    .mandate-summary-row strong { display: block; color: var(--ink); font-size: 11px; }
+    .mandate-summary-row span { color: var(--muted); font-size: 10px; }
+    .mandate-total { color: var(--ink) !important; font-size: 12px !important; font-weight: 700; white-space: nowrap; }
+    #screen-cfu .workspace { max-width: 980px; }
+    #screen-cfu .page-intro { margin-bottom: 16px; }
+    .cfu-file-status { min-height: 28px; margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+    .cfu-file-status.error { color: var(--danger); }
+    .cfu-export { margin-top: 16px; }
+    .cfu-export .export-actions { align-items: center; }
+    .cfu-steps { display: flex; flex-wrap: wrap; gap: 7px; margin: 15px 0; }
+    .cfu-steps .button { min-height: 36px; font-size: 11px; }
+    .cfu-steps [aria-current="step"] { background: var(--forest); color: #fff; }
+    .cfu-panel { padding: 20px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+    .cfu-panel h2 { margin: 0 0 12px; font-size: 17px; }
+    .cfu-panel p { font-size: 12px; line-height: 1.6; }
+    .cfu-panel .recipient-summary { margin: 12px 0; }
+    .cfu-panel .form-grid { margin: 16px 0; }
+    .cfu-panel details { padding: 10px 0; }
+    .cfu-panel summary { cursor: pointer; color: var(--forest); font-size: 12px; font-weight: 650; }
+    .cfu-line-card { padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 5px; background: #fafbf7; }
+    .cfu-line-card h3, .cfu-line-card h4 { margin: 0; font-size: 13px; }
+    .cfu-step-errors { margin-top: 16px; max-height: 280px; overflow-y: auto; }
+    .cfu-annex { border-bottom: 1px solid var(--line); }
+    #screen-cfu .form-actions { max-width: none; }
+    #screen-settings .workspace { max-width: 980px; }
+    .sidebar { position: sticky; top: 0; align-self: start; height: 100vh; min-height: 0; overflow-y: auto; }
+    #screen-home .workspace { max-width: 1100px; }
+    #screen-home .eyebrow { margin-bottom: 5px; }
+    #screen-home h1 { font-size: clamp(26px, 2.6vw, 32px); }
+    #screen-home .page-intro { margin: 5px 0 12px; font-size: 13px; }
+    #screen-home .home-actions { margin-bottom: 12px; }
+    #screen-home .home-actions .section-heading { margin: 0 0 8px; }
+    #screen-home .action-grid { gap: 10px; }
+    #screen-home .action-card { min-height: 0; padding: 10px 12px; align-items: center; }
+    #screen-home .action-icon { flex-basis: 30px; width: 30px; height: 30px; font-size: 15px; }
+    #screen-home > .workspace > .section-heading { margin: 0 0 6px; }
+    #screen-home .status-stack { gap: 8px; }
+    #screen-home .status-section .section-heading { margin: 0 0 4px; }
+    #screen-home .status-section .table-wrap { min-height: 0; max-height: clamp(84px, calc((100vh - 400px) / 3), 240px); overflow: auto; }
+    #screen-home .status-table th { position: sticky; top: 0; z-index: 2; padding: 7px 12px; }
+    #screen-home .status-table td { padding: 7px 12px; }
+    #screen-home .dashboard-empty { padding: 9px 12px; }
+    #screen-settings .page-intro { margin-top: 6px; margin-bottom: 14px; }
+    #screen-settings .form-panel { max-width: none; padding: 16px 20px 20px; }
+    #screen-settings .form-panel .form-caption { margin-bottom: 14px; }
+    #screen-settings .pes-settings-panel { margin-top: 16px; }
+    #screen-settings .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+    #screen-settings .field { gap: 5px; }
+    #screen-settings input, #screen-settings select { min-height: 38px; }
+    #screen-settings .form-actions { max-width: none; }
+    .help { position: relative; display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 5px; padding: 0; border: 1px solid #9db3a3; border-radius: 50%; background: #fff; color: var(--forest); font-size: 10px; font-weight: 700; line-height: 1; vertical-align: 1px; cursor: help; }
+    .help:hover, .help:focus-visible { border-color: var(--forest); background: var(--forest); color: #fff; outline: 0; }
+    .help::after { content: attr(data-tip); position: absolute; z-index: 20; top: calc(100% + 7px); left: -8px; display: none; width: 270px; max-width: 80vw; padding: 9px 11px; border-radius: 6px; background: #1f2f25; color: #fff; font-size: 11px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal; box-shadow: 0 6px 18px rgba(20,40,28,.25); pointer-events: none; }
+    .help:hover::after, .help:focus-visible::after { display: block; }
+    .pes-config .field:nth-child(3n) .help::after { left: auto; right: -8px; }
+    .pes-config .field.full { grid-column: 1 / -1; }
+    .pes-config .field.full .help::after { left: -8px; right: auto; }
+    .pes-config .field-hint { color: var(--muted); font-size: 10px; line-height: 1.4; }
+    #screen-mandates .workspace { max-width: 1100px; }
+    #screen-mandates .page-intro { margin: 6px 0 12px; }
+    #screen-mandates .stepper { margin: 0 0 12px; }
+    #screen-mandates .step { padding-bottom: 9px; }
+    #screen-mandates .prototype-note { margin-bottom: 10px; padding: 5px 9px; }
+    #screen-mandates .invoice-toolbar { margin-bottom: 8px; }
+    #screen-mandates .table-wrap { max-height: clamp(110px, calc(100vh - 560px), 420px); overflow: auto; }
+    #screen-mandates th { position: sticky; top: 0; z-index: 2; padding: 9px 12px; }
+    #screen-mandates td { padding: 8px 12px; }
+    #screen-mandates .assignment-select { min-height: 34px; padding: 5px 9px; }
+    #screen-mandates .section-heading { margin: 14px 0 8px; }
+    #screen-mandates .mandate-summary { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; max-height: clamp(52px, calc(100vh - 640px), 190px); overflow: auto; padding-right: 2px; }
+    #screen-mandates .mandate-summary-row { padding: 8px 12px; }
+    #screen-mandates .form-actions { max-width: none; }
+    html { scrollbar-color: #7f9a88 #e9eee9; }
+    ::-webkit-scrollbar { width: 13px; height: 13px; }
+    ::-webkit-scrollbar-track { background: #e9eee9; }
+    ::-webkit-scrollbar-thumb { border: 3px solid #e9eee9; border-radius: 8px; background: #7f9a88; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--forest); }
+    #screen-settings .form-actions, #screen-mandates .form-actions { position: sticky; bottom: 0; z-index: 4; margin-top: 16px; padding: 12px 0; border-top: 1px solid var(--line); background: var(--canvas); }
+    .table-empty { padding: 45px 20px; text-align: center; color: var(--muted); }
+    .table-empty strong { display: block; margin-bottom: 6px; color: var(--ink); font-size: 12px; }
+    .table-empty span { font-size: 11px; }
+    .invoice-total { display: flex; justify-content: flex-end; gap: 32px; padding: 14px; color: var(--muted); font-size: 11px; }
+    .invoice-total strong { color: var(--ink); font-size: 12px; }
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; max-width: min(390px, calc(100vw - 32px)); padding: 12px 15px; border-radius: 5px; background: var(--forest-deep); color: #fff; box-shadow: var(--shadow); font-size: 12px; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 10; display: none; place-items: center; padding: 18px; background: rgba(16, 29, 21, .48); }
+    .modal-backdrop.open { display: grid; }
+    .modal { width: min(620px, 100%); max-height: min(92vh, 760px); overflow: auto; padding: 27px; border-radius: 8px; background: #fff; box-shadow: 0 24px 80px rgba(8, 24, 14, .25); }
+    .modal-header { display: flex; justify-content: space-between; align-items: start; gap: 15px; margin-bottom: 20px; }
+    .modal-header h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 25px; font-weight: 500; letter-spacing: 0; }
+    .modal-header p { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+    .close-button { width: 32px; height: 32px; border: 0; border-radius: 5px; background: #eff4f0; color: var(--forest); font-size: 18px; }
+    .file-input { padding: 8px; font-size: 11px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+    .field-error { min-height: 13px; color: var(--danger); font-size: 10px; }
+    .detail-toggle { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 5px 0; border: 0; background: transparent; color: var(--forest); text-align: left; font-size: 11px; font-weight: 650; }
+    .detail-toggle:hover { color: var(--forest-deep); text-decoration: underline; }
+    .detail-toggle-mark { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; font-size: 14px; }
+    .tax-details { padding: 14px; border: 1px solid var(--line); border-radius: 5px; background: #f7faf7; }
+    .tax-details .form-grid { gap: 12px 16px; }
+    .amount-breakdown { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; white-space: nowrap; }
+    .file-help { color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .recipient-summary { padding: 11px 13px; border: 1px solid var(--line); border-radius: 5px; background: var(--mint); color: var(--forest); font-size: 10px; line-height: 1.5; }
+    .recipient-summary strong { display: block; font-size: 11px; }
+    .recipient-summary span { display: block; }
+    .file-selected { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid #cbded0; border-radius: 5px; background: var(--mint); color: var(--forest); font-size: 10px; }
+    .file-selected strong { overflow-wrap: anywhere; font-weight: 650; }
+    .file-open { color: var(--forest); font-weight: 700; }
+    .check-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 5px; background: #f7faf7; color: var(--ink); font-size: 11px; line-height: 1.45; }
+    .check-row input { flex: 0 0 16px; width: 16px; min-height: 16px; margin: 1px 0 0; accent-color: var(--forest); }
+    textarea { width: 100%; min-height: 62px; padding: 9px 11px; border: 1px solid #cfd9d1; border-radius: 5px; outline: 0; background: #fff; color: var(--ink); font: inherit; font-size: 12px; resize: vertical; }
+    textarea:focus { border-color: #3b7554; box-shadow: 0 0 0 3px rgba(59,117,84,.13); }
+    .suggestion-note { color: var(--muted); font-size: 9px; line-height: 1.4; }
+    .duplicate-warning { padding: 10px 12px; border: 1px solid #e6c890; border-radius: 5px; background: #fff8e9; color: #70511a; font-size: 10px; line-height: 1.45; }
+    .hidden { display: none !important; }
+    #screen-map .workspace { max-width: 1180px; }
+    #neighborhood-map { width: 100%; height: min(68vh, 740px); min-height: 480px; border: 1px solid var(--line); background: #e8eee8; }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 9px 18px; margin: 15px 0 10px; }
+    .map-legend-item { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 11px; }
+    .map-legend-line { width: 25px; height: 0; border-top: 5px solid var(--map-color); border-radius: 2px; }
+    .map-legend-line.choliere { border-top-style: dashed; }
+    .map-legend-point { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #d34f31; color: #fff; font-size: 9px; font-weight: 700; }
+    .odd-address-label { padding: 3px !important; border: 0 !important; border-radius: 50% !important; background: #d34f31 !important; color: #fff !important; box-shadow: 0 1px 5px rgba(0,0,0,.4); font-size: 10px !important; font-weight: 700; text-align: center; }
+    .odd-address-label::before { display: none; }
+    .map-status { min-height: 16px; margin: 9px 0; color: var(--muted); font-size: 11px; }
+    .map-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .leaflet-container { font: inherit; }
+
+    @media (max-width: 860px) {
+      .app-shell { grid-template-columns: 74px minmax(0, 1fr); }
+      .sidebar { width: 74px; padding: 20px 8px; align-items: center; }
+      .brand { padding: 0 0 18px; border-bottom: 0; }
+      .brand-mark { width: 42px; height: 42px; }
+      .brand-name, .brand-subtitle, .nav-label, .sidebar-footer, .nav-button { font-size: 0; }
+      .nav-list { width: 100%; margin-top: 15px; }
+      .nav-button { min-height: 43px; padding: 0; text-align: center; }
+      .nav-button::first-letter { font-size: 15px; }
+      main { padding: 24px 20px 36px; }
+      .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pes-config { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #screen-settings .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pes-config .field:nth-child(3n) .help::after { left: -8px; right: auto; }
+      .pes-config .field:nth-child(2n) .help::after { left: auto; right: -8px; }
+      #neighborhood-map { min-height: 460px; }
+    }
+    @media (max-width: 560px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: sticky; top: 0; z-index: 5; width: 100%; min-height: 58px; height: 58px; padding: 7px 12px; flex-direction: row; justify-content: space-between; }
+      .brand { padding: 0; }
+      .brand-mark { width: 42px; height: 42px; }
+      .nav-list { display: flex; width: auto; margin: 0; }
+      .nav-button { width: 44px; min-height: 42px; border-radius: 5px; }
+      .nav-button::first-letter { font-size: 14px; }
+      .sidebar > .nav-label, .sidebar-footer { display: none; }
+      main { padding: 21px 16px 32px; }
+      .topbar { margin-bottom: 26px; }
+      .profile-pill { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+      .form-panel { padding: 21px 17px; }
+      .form-grid, #screen-settings .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .step { gap: 5px; font-size: 9px; }
+      .step-number { flex-basis: 21px; width: 21px; height: 21px; }
+      .form-actions { align-items: stretch; }
+      .form-actions .button { padding: 0 10px; }
+      #screen-settings .form-actions, #screen-mandates .form-actions { margin: 16px -16px -32px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+      #screen-settings .form-actions .button { min-height: 48px; }
+      .invoice-toolbar { align-items: flex-start; }
+      .invoice-toolbar .button { padding: 0 11px; }
+      .summary-metrics { gap: 8px; }
+      .summary-metric { padding: 11px; }
+      #neighborhood-map { height: 62vh; min-height: 420px; }
+      .map-legend { gap: 8px 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigation principale">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">OS</div>
+        <p class="brand-name">OSCAR<br>v1</p>
+        <p class="brand-subtitle">Outil de Suivi Comptable et d’Administration des Règlements</p>
+      </div>
+      <p class="nav-label">Espace dépenses</p>
+      <nav class="nav-list">
+        <button class="nav-button" aria-current="page" data-screen="home">⌂ &nbsp; Accueil</button>
+        <button class="nav-button" data-screen="invoices">＋ &nbsp; Nouvelle préparation</button>
+        <button class="nav-button" data-screen="mandates">▤ &nbsp; Mandats</button>
+        <button class="nav-button" data-screen="map" title="Carte aérienne du quartier">⌖ &nbsp; Carte du quartier</button>
+        <button class="nav-button" data-screen="settings">⚙ &nbsp; Paramètres</button>
+      </nav>
+      <div class="sidebar-footer">Outil développé par l’ASA La Petite Cholière — tous droits réservés</div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div class="breadcrumb" id="breadcrumb">Accueil</div>
+        <div class="profile-pill"><span class="profile-dot"></span> ASA de la Petite Cholière</div>
+      </div>
+
+      <section class="screen active" id="screen-home" aria-labelledby="home-title">
+        <div class="workspace">
+          <p class="eyebrow">Gestion des dépenses</p>
+          <h1 id="home-title">Préparation des dépenses</h1>
+          <p class="page-intro" id="home-entity-summary">ASA de la Petite Cholière <span aria-hidden="true">·</span> Budget principal</p>
+          <section class="home-actions" aria-labelledby="new-preparation-title">
+            <div class="section-heading"><h2 id="new-preparation-title">Nouvelle préparation</h2><span>Choisissez une action</span></div>
+            <div class="action-grid">
+              <button class="action-card" data-home-action="invoice"><span class="action-icon" aria-hidden="true">＋</span><span class="action-copy"><strong>Saisir une facture</strong><span>Enregistrer et vérifier une pièce</span></span></button>
+              <button class="action-card" data-home-action="mandate"><span class="action-icon" aria-hidden="true">▤</span><span class="action-copy"><strong>Créer un mandat</strong><span>Répartir une ou plusieurs factures</span></span></button>
+              <button class="action-card" data-home-action="bordereau"><span class="action-icon" aria-hidden="true">▦</span><span class="action-copy"><strong>Créer un bordereau</strong><span>Regrouper des mandats à transmettre</span></span></button>
+              <button class="action-card" data-home-action="cfu"><span class="action-icon" aria-hidden="true">▧</span><span class="action-copy"><strong>Créer un CFU</strong><span>Saisie guidée du compte annuel</span></span></button>
+            </div>
+          </section>
+          <div class="section-heading"><h2>Suivi des pièces</h2><span>Enregistré sur cet appareil</span></div>
+          <div class="status-stack">
+            <section class="status-section" aria-labelledby="home-invoices-title">
+              <div class="section-heading"><h2 id="home-invoices-title">Factures</h2></div>
+              <div class="table-wrap"><table class="status-table"><thead><tr><th>Fournisseur</th><th>Référence</th><th>Montant TTC</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="home-invoice-rows"><tr><td class="dashboard-empty" colspan="5">Aucune facture saisie</td></tr></tbody></table></div>
+            </section>
+            <section class="status-section" aria-labelledby="home-mandates-title">
+              <div class="section-heading"><h2 id="home-mandates-title">Mandats</h2></div>
+              <div class="table-wrap"><table class="status-table"><thead><tr><th>Numéro</th><th>Fournisseur</th><th>Imputation</th><th>Montant</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="home-mandate-rows"><tr><td class="dashboard-empty" colspan="6">Aucun mandat créé</td></tr></tbody></table></div>
+            </section>
+            <section class="status-section" aria-labelledby="home-bordereaux-title">
+              <div class="section-heading"><h2 id="home-bordereaux-title">Bordereaux</h2></div>
+              <div class="table-wrap"><table class="status-table"><thead><tr><th>Numéro</th><th>Date</th><th>Mandats</th><th>Montant</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="home-bordereau-rows"><tr><td class="dashboard-empty" colspan="6">Aucun bordereau créé</td></tr></tbody></table></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-settings" aria-labelledby="settings-title">
+        <div class="workspace">
+          <p class="eyebrow">Configuration</p>
+          <h1 id="settings-title">Paramètres</h1>
+          <p class="page-intro">Informations du dossier et exercice comptable utilisés pour les préparations.</p>
+          <section class="form-panel">
+            <h2>Paramètres du dossier de dépense</h2>
+            <p class="form-caption">Les valeurs du budget principal sont proposées par défaut.</p>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="entity-name">Collectivité / établissement</label>
+                <input id="entity-name" value="ASA PROPRIETAIRES LOTISS PETITE CHOLIERE" autocomplete="organization">
+              </div>
+              <div class="field">
+                <label for="entity-address">Adresse</label>
+                <input id="entity-address" value="30 rue des Glénans, 44700 Orvault" autocomplete="street-address">
+              </div>
+              <div class="field">
+                <label for="entity-ordonnateur">Ordonnateur</label>
+                <input id="entity-ordonnateur" value="Julien Perykasza, Président">
+              </div>
+              <div class="field">
+                <label for="exercise">Exercice comptable</label>
+                <input id="exercise" type="number" inputmode="numeric" min="2000" max="9999" value="2026">
+              </div>
+              <div class="field">
+                <label for="budget">Budget</label>
+                <input id="budget" value="Budget principal">
+              </div>
+              <div class="field">
+                <label for="framework">Référentiel</label>
+                <input id="framework" value="M57 abrégée">
+              </div>
+              <div class="field">
+                <label for="vote">Présentation du budget</label>
+                <input id="vote" value="Par nature">
+              </div>
+            </div>
+          </section>
+          <section class="form-panel pes-settings-panel">
+            <h2>Paramètres du flux PES V2</h2>
+            <p class="form-caption">Ces informations sont mémorisées sur cet appareil et utilisées pour générer le fichier PES.</p>
+            <div class="pes-config">
+              <div class="field"><label for="helios-codique">Codique du poste comptable<button type="button" class="help" aria-label="Aide : codique du poste comptable" data-tip="Valeur préremplie pour l’ASA : 044017. Vérifiez auprès du comptable qu’elle correspond au poste actif. Champ IdPost du fichier PES.">?</button></label><input id="helios-codique" inputmode="numeric" autocomplete="off" placeholder="6 ou 7 chiffres" title="Valeur préremplie pour l’ASA : 044017. Champ IdPost du fichier PES."></div>
+              <div class="field"><label for="helios-siret">SIRET de l’ASA<button type="button" class="help" aria-label="Aide : SIRET de l’ASA" data-tip="SIRET prérempli de l’ASA (collectivité émettrice) : 29440226800014. Vérifiez qu’il s’agit bien du SIRET de l’ASA. Champ IdColl du fichier PES.">?</button></label><input id="helios-siret" inputmode="numeric" autocomplete="off" placeholder="14 chiffres" title="SIRET prérempli de l’ASA : 29440226800014. Champ IdColl du fichier PES."></div>
+              <div class="field"><label for="helios-codcol">Code collectivité<button type="button" class="help" aria-label="Aide : code collectivité" data-tip="Code à 3 chiffres qui identifie l’ASA dans le poste comptable. À demander au comptable. Champ CodCol du fichier PES.">?</button></label><input id="helios-codcol" inputmode="numeric" autocomplete="off" placeholder="3 chiffres" title="Code collectivité à 3 chiffres, fourni par le comptable. Champ CodCol du fichier PES."></div>
+              <div class="field"><label for="helios-codbud">Code budget<button type="button" class="help" aria-label="Aide : code budget" data-tip="Code à 2 caractères du budget concerné. Valeur courante pour un budget principal : 00, à confirmer avec le comptable. Champ CodBud du fichier PES.">?</button></label><input id="helios-codbud" autocomplete="off" placeholder="2 caractères, ex. 00" title="Code budget à 2 caractères (souvent 00 pour le budget principal). Champ CodBud du fichier PES."><span class="suggestion-note">Identifiant budget communiqué : 92900. Ce numéro à 5 chiffres ne peut pas être utilisé comme CodBud PES (2 caractères) ; confirmez le CodBud auprès du comptable.</span></div>
+              <div class="field"><label for="helios-bord-number">N° du prochain bordereau<button type="button" class="help" aria-label="Aide : numéro du prochain bordereau" data-tip="Numéro du bordereau de mandats à créer. Il se suit sans trou et repart de 1 à chaque exercice : si le dernier transmis est le B7, saisissez 8. Champ IdBord du fichier PES.">?</button></label><input id="helios-bord-number" inputmode="numeric" autocomplete="off" title="Numéro du prochain bordereau de l’exercice (dernier transmis + 1). Champ IdBord du fichier PES."></div>
+              <div class="field"><label for="helios-mandate-number">N° du prochain mandat<button type="button" class="help" aria-label="Aide : numéro du prochain mandat" data-tip="Numéro du premier mandat de ce bordereau. La numérotation continue d’un bordereau à l’autre dans l’exercice (ex. B4 : mandats 6-7, puis B5 : 8-9). Champ IdPce du fichier PES.">?</button></label><input id="helios-mandate-number" inputmode="numeric" autocomplete="off" title="Numéro du premier mandat du bordereau (dernier mandat de l’exercice + 1). Champ IdPce du fichier PES."></div>
+              <div class="field full">
+                <label for="helios-numbering-preset">Reprise de la numérotation (d’après les bordereaux existants)<button type="button" class="help" aria-label="Aide : reprise de la numérotation" data-tip="Propose les numéros de bordereau et de mandat à partir des derniers bordereaux connus de l’exercice (exemples PDF fournis). Choisissez « Saisie manuelle » pour garder vos propres numéros.">?</button></label>
+                <select id="helios-numbering-preset" title="Pré-remplit les deux numéros ci-dessus selon les derniers bordereaux connus de l’exercice."></select>
+                <span class="field-hint" id="helios-numbering-hint"></span>
+              </div>
+              <p class="pes-config-note">Les numéros du bordereau et du mandat sont attribués au premier export, puis avancent automatiquement.</p>
+            </div>
+          </section>
+          <div class="form-actions">
+            <button class="button button-outline" data-go="home">← Accueil</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-invoices" aria-labelledby="invoices-title">
+        <div class="workspace">
+          <p class="eyebrow">Nouvelle préparation · Exercice <span id="current-exercise">2026</span></p>
+          <h1 id="invoices-title">Factures</h1>
+          <p class="page-intro">Ajoutez les factures fournisseurs qui seront rattachées au mandat.</p>
+          <div class="stepper" aria-label="Étapes">
+            <div class="step current"><span class="step-number">1</span><span>Factures</span></div>
+            <div class="step"><span class="step-number">2</span><span>Mandats</span></div>
+            <div class="step"><span class="step-number">3</span><span>Bordereau</span></div>
+          </div>
+          <div class="prototype-note">FORMULAIRE PROVISOIRE · champs à confirmer avant production PES</div>
+          <div class="invoice-toolbar">
+            <h2>Factures à saisir</h2>
+            <button class="button" id="add-invoice">＋ Ajouter une facture</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Fournisseur</th><th>Référence</th><th>Date</th><th class="amount">Montant TTC</th><th>Pièce jointe</th><th></th></tr></thead>
+              <tbody id="invoice-rows"><tr><td class="table-empty" colspan="6"><strong>Aucune facture ajoutée</strong><span>Ajoutez une première facture pour commencer.</span></td></tr></tbody>
+            </table>
+            <div class="invoice-total hidden" id="invoice-total"><span>Total saisi</span><strong id="total-value">0,00 €</strong></div>
+          </div>
+          <section class="stage-checks" aria-labelledby="invoice-checks-title">
+            <div class="section-heading"><h2 id="invoice-checks-title">Contrôles des factures</h2><span>À traiter pendant la saisie</span></div>
+            <ul class="check-list" id="invoice-stage-checks"></ul>
+          </section>
+          <div class="form-actions">
+            <button class="button button-outline" data-go="home">← Accueil</button>
+            <button class="button button-outline test-pes" data-scope="invoices" title="Génère un PES de test (un mandat par facture) sans consommer de numéro">Test génération PES</button>
+            <button class="button" id="next-mandat" disabled>Continuer vers les mandats <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-mandates" aria-labelledby="mandates-title">
+        <div class="workspace">
+          <p class="eyebrow">Nouvelle préparation · Exercice <span id="mandate-exercise">2026</span></p>
+          <h1 id="mandates-title">Répartition des mandats</h1>
+          <p class="page-intro">Chaque facture commence dans un mandat distinct. Vous pouvez regrouper les factures du même fournisseur au cas par cas.</p>
+          <div class="stepper" aria-label="Étapes">
+            <div class="step done"><span class="step-number">✓</span><span>Factures</span></div>
+            <div class="step current"><span class="step-number">2</span><span>Mandats</span></div>
+            <div class="step"><span class="step-number">3</span><span>Bordereau</span></div>
+          </div>
+          <p class="prototype-note hidden" id="mandate-edit-context"></p>
+          <div class="prototype-note">RÉPARTITION PROVISOIRE · les autres mentions du mandat seront ajoutées après validation</div>
+          <div class="invoice-toolbar">
+            <h2>Factures et mandats associés</h2>
+            <span class="stat-label" id="mandate-count">0 mandat</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Fournisseur</th><th>Facture</th><th>Imputation suggérée</th><th class="amount">Montant TTC</th><th>Mandat</th></tr></thead>
+              <tbody id="mandate-rows"><tr><td class="table-empty" colspan="5"><strong>Aucune facture à répartir</strong><span>Ajoutez d’abord une facture.</span></td></tr></tbody>
+            </table>
+          </div>
+          <div class="section-heading"><h2>Récapitulatif des mandats</h2><span>Totaux calculés automatiquement</span></div>
+          <div class="mandate-summary" id="mandate-summary"></div>
+          <section class="stage-checks" aria-labelledby="mandate-checks-title">
+            <div class="section-heading"><h2 id="mandate-checks-title">Contrôles des mandats</h2><span>Avant de créer le bordereau</span></div>
+            <ul class="check-list" id="mandate-stage-checks"></ul>
+          </section>
+          <div class="form-actions">
+            <button class="button button-outline" data-go="invoices">← Retour aux factures</button>
+            <button class="button button-outline test-pes" data-scope="mandates" title="Génère un PES de test avec la répartition en mandats actuelle, sans consommer de numéro">Test génération PES</button>
+            <button class="button" id="confirm-mandates" disabled>Confirmer et créer le bordereau <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-bordereaux" aria-labelledby="bordereaux-title">
+        <div class="workspace">
+          <p class="eyebrow">Nouvelle préparation · Exercice <span id="bordereau-exercise">2026</span></p>
+          <h1 id="bordereaux-title">Créer un bordereau</h1>
+          <p class="page-intro" id="bordereaux-intro">Sélectionnez les mandats à regrouper dans ce bordereau. Vous pourrez en créer d’autres avec les mandats restants.</p>
+          <div class="prototype-note">BORDEREAU PROVISOIRE · le fichier PES V2 est généré à l’étape suivante; la signature électronique n’est pas incluse</div>
+          <div class="invoice-toolbar"><h2>Mandats disponibles</h2><span class="stat-label" id="board-eligible-count">0 mandat</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Inclure</th><th>Numéro</th><th>Fournisseur</th><th>Imputation suggérée</th><th>Factures</th><th class="amount">Montant</th></tr></thead>
+              <tbody id="bordereau-rows"><tr><td class="table-empty" colspan="6"><strong>Aucun mandat disponible</strong><span>Confirmez d’abord la répartition des factures en mandats.</span></td></tr></tbody>
+            </table>
+          </div>
+          <section class="stage-checks" aria-labelledby="bordereau-checks-title">
+            <div class="section-heading"><h2 id="bordereau-checks-title">Contrôles du bordereau</h2><span>Avant de le valider</span></div>
+            <ul class="check-list" id="bordereau-stage-checks"></ul>
+          </section>
+          <div class="board-actions">
+            <button class="button button-outline" id="cancel-board-edit">← Accueil</button>
+            <button class="button button-outline test-pes" data-scope="bordereaux" title="Génère un PES de test avec les mandats cochés, sans consommer de numéro">Test génération PES</button>
+            <button class="button" id="create-bordereau" disabled>Créer le bordereau</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-summary" aria-labelledby="summary-title">
+        <div class="workspace">
+          <p class="eyebrow">Préparation PES V2 · Contrôle local</p>
+          <h1 id="summary-title">Récapitulatif du bordereau</h1>
+          <p class="page-intro" id="summary-subtitle">Vérifiez les pièces et les totaux avant tout export.</p>
+          <div class="summary-metrics">
+            <div class="summary-metric"><span>Bordereau</span><strong id="summary-board-id">—</strong></div>
+            <div class="summary-metric"><span>Factures</span><strong id="summary-invoice-count">0</strong></div>
+            <div class="summary-metric"><span>Mandats</span><strong id="summary-mandate-count">0</strong></div>
+            <div class="summary-metric"><span>Total TTC</span><strong id="summary-total">0,00 €</strong></div>
+          </div>
+          <div class="section-heading"><h2>Contenu</h2><span id="summary-date"></span></div>
+          <div class="table-wrap">
+            <table class="status-table">
+              <thead><tr><th>Mandat</th><th>Fournisseur</th><th>Imputation suggérée</th><th>Factures incluses</th><th class="amount">Montant</th></tr></thead>
+              <tbody id="summary-mandate-rows"><tr><td class="table-empty" colspan="5">Aucun contenu</td></tr></tbody>
+            </table>
+          </div>
+          <div class="section-heading"><h2>Contrôles de cohérence</h2><span id="summary-check-result"></span></div>
+          <ul class="check-list" id="summary-checks"></ul>
+          <section class="export-panel" aria-labelledby="pes-export-title">
+            <h2 id="pes-export-title">Export PES V2</h2>
+            <p>Un seul fichier XML est produit : le bordereau, ses mandats (une ligne par facture) et les factures en pièces justificatives jointes. Le contrôle interne ne garantit pas à lui seul l’acceptation par Hélios.</p>
+            <p class="pes-config-note">Les paramètres du flux et la numérotation se règlent depuis l’écran <strong>Paramètres</strong>.</p>
+            <ul class="export-prerequisites">
+              <li>Le fichier produit n’est pas signé électroniquement (<code>InfoDematerialisee</code> = 0). Les factures sont bien transmises en pièces jointes dématérialisées, mais l’éventuelle signature du bordereau papier et le mode de dépôt (PIGP ou plateforme) sont à confirmer avec le comptable.</li>
+              <li>Les codes tiers (catégorie et nature juridique) et le triplet mandat ordinaire / fonctionnement doivent être connus d’Hélios.</li>
+              <li>Avant téléchargement, OSCAR contrôle le fichier au schéma PES V2 5.30 et rapproche les montants et les pièces jointes. Ce contrôle ne remplace pas ceux d’Hélios.</li>
+            </ul>
+            <p class="signature-state" id="pes-export-status" role="status" aria-live="polite"></p>
+            <div class="export-actions">
+              <button class="button button-outline" data-screen="settings">Modifier les paramètres PES V2</button>
+              <button class="button" id="generate-pes" disabled title="Corrigez d’abord les contrôles signalés">Générer le PES V2</button>
+              <button class="button button-outline" id="download-coherence-report">Télécharger le rapport de cohérence</button>
+            </div>
+          </section>
+          <div class="form-actions">
+            <button class="button button-outline" data-go="home">← Accueil</button>
+            <button class="button button-outline" data-go="bordereaux">Retour au bordereau</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-map" aria-labelledby="map-title">
+        <div class="workspace">
+          <p class="eyebrow">ASA de la Petite Cholière</p>
+          <h1 id="map-title">Carte du quartier</h1>
+          <p class="page-intro">Vue aérienne des rues comprises dans le périmètre de l’association.</p>
+          <div id="neighborhood-map" role="application" aria-label="Carte aérienne des rues de l’ASA"></div>
+          <div class="map-legend" aria-label="Légende de la carte">
+            <span class="map-legend-item"><span class="map-legend-line" style="--map-color:#df5547"></span>Rue des Glénans</span>
+            <span class="map-legend-item"><span class="map-legend-line" style="--map-color:#267eaa"></span>Avenue de Cornouaille</span>
+            <span class="map-legend-item"><span class="map-legend-line choliere" style="--map-color:#d39712"></span>Avenue de la Cholière · n° impairs</span>
+            <span class="map-legend-item"><span class="map-legend-line" style="--map-color:#8055a3"></span>Rue de Beg-Meil</span>
+            <span class="map-legend-item"><span class="map-legend-line" style="--map-color:#23866a"></span>Rue de la Laïta</span>
+            <span class="map-legend-item"><span class="map-legend-line" style="--map-color:#c14e80"></span>Rue de Kerfany</span>
+            <span class="map-legend-item"><span class="map-legend-line" style="--map-color:#5c5962"></span>Rue du Belon</span>
+            <span class="map-legend-item"><span class="map-legend-point">11</span>Adresse impaire relevée dans OSM</span>
+          </div>
+          <p class="map-status" id="map-status" role="status" aria-live="polite">Chargement de la carte aérienne…</p>
+          <p class="map-note">Imagerie © IGN – Géoplateforme. Tracés et adresses © contributeurs OpenStreetMap. Les adresses impaires affichées proviennent d’OSM; leur exhaustivité et le périmètre restent à confirmer par l’ASA. La carte est stockée localement (fonctionne sans Internet).</p>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-cfu" aria-labelledby="cfu-title">
+        <div class="workspace">
+          <p class="eyebrow">Compte financier unique · Exercice <span id="cfu-exercise">2026</span></p>
+          <h1 id="cfu-title">Constituer le CFU pas à pas</h1>
+          <p class="page-intro">Racontez l’année financière de l’ASA : ce qui était autorisé, ce qui a été réalisé et ce qui reste à terminer.</p>
+          <div class="prototype-note">FICHIER DE PRÉPARATION · non signé, non scellé et à contrôler dans TotEM avant toute transmission</div>
+          <p id="cfu-save-status" role="status" aria-live="polite"></p>
+          <nav class="cfu-steps" aria-label="Étapes de constitution du CFU">
+            <button type="button" class="button button-outline" data-cfu-step="0">1. Mon dossier</button>
+            <button type="button" class="button button-outline" data-cfu-step="1">2. Dépenses et recettes</button>
+            <button type="button" class="button button-outline" data-cfu-step="2">3. Résultats et reports</button>
+            <button type="button" class="button button-outline" data-cfu-step="3">4. Annexes</button>
+            <button type="button" class="button button-outline" data-cfu-step="4">5. Vérifier et générer</button>
+          </nav>
+          <section class="cfu-panel" data-cfu-panel="0" aria-labelledby="cfu-dossier-title">
+            <h2 id="cfu-dossier-title">1. Vérifier le cadre du compte annuel</h2>
+            <p>Préparez le budget voté, ses modifications, le relevé annuel des mandats et titres, les engagements non terminés et les justificatifs des annexes. Une facture saisie n’est pas à elle seule une dépense mandatée.</p>
+            <div class="recipient-summary" id="cfu-dossier-summary"></div>
+            <button type="button" class="row-action edit" data-screen="settings">Corriger l’identité ou les codes Hélios dans Paramètres</button>
+            <div class="recipient-summary" id="cfu-budget-origin"></div>
+            <p>Les crédits du budget 2026 sont proposés comme point de départ, jamais comme réalisations. Le compte exact de certains postes n’est pas connu : complétez-le d’après le budget original. Les anciens totaux « opérations réelles » à zéro doivent être rapprochés avec le document voté.</p>
+            <div id="cfu-header-fields" class="form-grid"></div>
+            <details><summary>Autres informations d’identification et options de la maquette</summary><div id="cfu-extra-fields" class="form-grid"></div></details>
+            <label class="check-row" for="cfu-budget-verified"><input id="cfu-budget-verified" type="checkbox"><span>J’ai comparé les crédits et les paramètres proposés au budget effectivement voté et à ses modifications.</span></label>
+            <ul class="check-list cfu-step-errors" data-cfu-errors="0"></ul>
+          </section>
+          <section class="cfu-panel hidden" data-cfu-panel="1" aria-labelledby="cfu-lines-title">
+            <h2 id="cfu-lines-title">2. Ce qui était prévu et ce qui a été réalisé</h2>
+            <p><strong>Budget initial :</strong> le montant autorisé au début de l’année. <strong>Modifications :</strong> ajoutez ou retirez les crédits votés en cours d’année. <strong>Réalisé :</strong> les mandats ou titres émis, nets des annulations, pas les seuls paiements ou encaissements bancaires.</p>
+            <p>Une ligne par compte et type d’opération, sans ajouter les totaux de chapitres : OSCAR calcule les totaux. Saisissez <strong>0</strong> si rien n’a été réalisé ; laissez vide uniquement ce que vous devez encore rechercher.</p>
+            <div id="cfu-lines"></div>
+            <button type="button" class="button button-outline" id="cfu-add-line">Ajouter une dépense ou une recette</button>
+            <label class="check-row" for="cfu-no-investment"><input id="cfu-no-investment" type="checkbox"><span>J’ai vérifié : aucune prévision, modification, réalisation ni reste à réaliser en investissement cette année (hors report 001 de l’étape 3).</span></label>
+            <div class="table-wrap" id="cfu-credit-totals"></div>
+            <ul class="check-list cfu-step-errors" data-cfu-errors="1"></ul>
+          </section>
+          <section class="cfu-panel hidden" data-cfu-panel="2" aria-labelledby="cfu-results-title">
+            <h2 id="cfu-results-title">3. Résultats antérieurs et engagements à reporter</h2>
+            <p>Le résultat antérieur est l’excédent (positif) ou le déficit (négatif) repris au budget de l’année. Ce n’est ni le solde du compte bancaire ni une nouvelle recette émise cette année.</p>
+            <div class="form-grid" id="cfu-report-fields"></div>
+            <p><strong>Restes à réaliser :</strong> dépenses engagées mais non mandatées et recettes certaines non encore titrées au 31 décembre. Renseignez-les dans chaque ligne de l’étape 2, justificatifs à l’appui. Ce n’est pas simplement la différence entre le budget et le réalisé.</p>
+            <div id="cfu-results" class="table-wrap"></div>
+            <p>Le résultat de l’année exclut les reports 001 / 002 et les restes à réaliser. Le solde après restes à réaliser n’est pas un solde bancaire ni une décision d’affectation du résultat.</p>
+            <ul class="check-list cfu-step-errors" data-cfu-errors="2"></ul>
+          </section>
+          <section class="cfu-panel hidden" data-cfu-panel="3" aria-labelledby="cfu-annex-title">
+            <h2 id="cfu-annex-title">4. Compléter les informations qui expliquent les comptes</h2>
+            <p>Pour chaque rubrique, choisissez « Sans objet » seulement après vérification, ou « À renseigner » pour ouvrir ses fiches. Les champs obligatoires d’une fiche portent un *. Le budget seul ne permet pas de déduire qu’une annexe est vide.</p>
+            <p>Commencez par les membres de l’ASA, le patrimoine, les engagements, les éventuels salariés ou emprunts. Pour la page de vote, attendez la délibération : ne saisissez pas une date ou des votes fictifs. Avant le vote, elle peut rester « À compléter dans TotEM » ; l’export restera un brouillon.</p>
+            <div id="cfu-annexes"></div>
+            <details>
+              <summary>Informations générales complémentaires de la maquette</summary>
+              <p>Seulement si la maquette les demande : recopiez les codes d’informations générales indiqués dans TotEM (statistiques, données fiscales, etc.). N’inventez pas les codes ; aucune population communale n’est déduite des propriétaires de l’ASA.</p>
+              <div id="cfu-general-info"></div>
+              <button type="button" class="button button-outline" id="cfu-add-info">Ajouter une information générale</button>
+            </details>
+            <ul class="check-list cfu-step-errors" data-cfu-errors="3"></ul>
+          </section>
+          <section class="cfu-panel hidden" data-cfu-panel="4" aria-labelledby="cfu-final-title">
+            <h2 id="cfu-final-title">5. Rapprocher avec le comptable puis générer</h2>
+            <p>Votre saisie constitue le document budgétaire de l’ordonnateur. Le bilan, le compte de résultat et la balance du comptable restent fournis par celui-ci : OSCAR ne les invente pas.</p>
+            <div class="field">
+              <label for="cfu-accounting-file">Importer les états du comptable (.xml)</label>
+              <input class="file-input" id="cfu-accounting-file" type="file" accept=".xml,text/xml,application/xml">
+              <p class="cfu-file-status" id="cfu-accounting-status" role="status" aria-live="polite">Aucun document comptable sélectionné.</p>
+            </div>
+            <label class="check-row" for="cfu-source-consistent"><input id="cfu-source-consistent" type="checkbox"><span>J’ai rapproché les réalisations et les résultats avec le comptable, pour le même exercice et le même budget.</span></label>
+            <ul class="check-list cfu-step-errors" data-cfu-errors="4"></ul>
+            <div class="export-panel cfu-export">
+              <h2>Fichiers XML de préparation</h2>
+              <p>Vous pouvez d’abord exporter la partie ordonnateur pour travailler dans TotEM. Le CFU assemblé nécessite les états du comptable. Les contrôles locaux ne remplacent pas la validation réglementaire de la maquette et des annexes dans TotEM, ni la consolidation du circuit Hélios / CDG-D.</p>
+              <p>Les annexes signalées « À compléter dans TotEM » ne seront pas exportées : elles sont listées dans le rapport de préparation. Aucun fichier ne doit être transmis comme CFU final à ce stade.</p>
+              <div class="export-actions">
+                <button class="button button-outline" id="cfu-export-budget" disabled>Générer le XML ordonnateur</button>
+                <button class="button" id="generate-cfu" disabled>Générer le CFU de préparation</button>
+                <button class="button button-outline" id="cfu-export-report">Télécharger le rapport de préparation</button>
+              </div>
+              <p id="cfu-export-status" role="status" aria-live="polite"></p>
+            </div>
+          </section>
+          <div class="form-actions">
+            <button class="button button-outline" id="cfu-previous">← Accueil</button>
+            <button class="button" id="cfu-next">Continuer →</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="invoice-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <form class="modal" id="invoice-form">
+      <div class="modal-header">
+        <div><h2 id="modal-title">Ajouter une facture</h2><p>Les champs présentés sont provisoires.</p></div>
+        <button type="button" class="close-button" id="close-modal" aria-label="Fermer">×</button>
+      </div>
+      <div class="form-grid">
+        <div class="field full"><label>Destinataire de la facture</label><div class="recipient-summary"><strong id="invoice-recipient-name"></strong><span id="invoice-recipient-address"></span></div></div>
+        <div class="field full"><label for="supplier-profile">Fournisseur habituel</label><select id="supplier-profile"><option value="">Choisir un fournisseur</option><option value="arbres">Arbres et Jardins du Cens</option><option value="mma">MMA</option><option value="bordet">Bordet/Hérault élagage</option><option value="entre-terre">Entre Terre et Cimes</option><option value="onf">ONF Végétis - Dir Centre Ouest Aquitaine</option><option value="sgc">Service de gestion comptable</option><option value="riviere">Jean-Claude Rivière</option><option value="president">Indemnité du président</option><option value="autre">Autre fournisseur</option></select></div>
+        <div class="field"><label for="invoice-amount">Montant TTC (€)</label><input id="invoice-amount" inputmode="decimal" placeholder="0,00" required></div>
+        <div class="field full"><button type="button" class="detail-toggle" id="toggle-advanced-fields" aria-expanded="false" aria-controls="advanced-invoice-fields"><span class="detail-toggle-mark" aria-hidden="true">+</span><span>Plus d’informations sur la facture</span></button></div>
+        <div class="field full hidden" id="advanced-invoice-fields">
+          <div class="form-grid">
+            <div class="field full"><label for="supplier">Nom du fournisseur</label><input id="supplier" autocomplete="organization"></div>
+            <div class="field full"><label for="supplier-type">Type de tiers (Hélios)</label><select id="supplier-type"><option value="societe">Société ou entreprise</option><option value="association">Association</option><option value="artisan">Artisan, commerçant ou entrepreneur individuel</option><option value="particulier">Particulier (personne physique)</option><option value="etat">Service de l’État</option><option value="etablissement">Établissement public national</option></select><span class="suggestion-note">À valider avec le comptable : catégorie et nature juridique attendues par Hélios.</span></div>
+            <div class="field person-field hidden"><label for="supplier-civilite">Civilité</label><select id="supplier-civilite"><option value="Mr">Mr</option><option value="Mme">Mme</option></select></div>
+            <div class="field person-field hidden"><label for="supplier-firstname">Prénom</label><input id="supplier-firstname" autocomplete="off"></div>
+            <div class="field person-field hidden full"><label for="supplier-lastname">Nom de famille</label><input id="supplier-lastname" autocomplete="off"></div>
+            <div class="field full"><label for="supplier-address">Adresse du fournisseur</label><textarea id="supplier-address" autocomplete="street-address"></textarea></div>
+            <div class="field"><label for="supplier-siret">SIRET</label><input id="supplier-siret" inputmode="numeric" autocomplete="off"></div>
+            <div class="field"><label for="supplier-nature">Imputation M57 suggérée</label><input id="supplier-nature" list="m57-accounts" inputmode="numeric" placeholder="À confirmer" title="Compte M57 de la dépense. Choisissez dans la liste (comptes M57 usuels, liste non exhaustive à confirmer avec le comptable) ou saisissez un autre compte."><datalist id="m57-accounts"><option value="60611" label="Eau et assainissement"></option><option value="60612" label="Énergie – électricité"></option><option value="60613" label="Chauffage urbain"></option><option value="60621" label="Combustibles"></option><option value="60622" label="Carburants"></option><option value="60628" label="Autres fournitures non stockées"></option><option value="60631" label="Fournitures d’entretien"></option><option value="60632" label="Fournitures de petit équipement"></option><option value="6064" label="Fournitures administratives"></option><option value="6068" label="Autres matières et fournitures"></option><option value="611" label="Contrats de prestations de services"></option><option value="6132" label="Locations immobilières"></option><option value="6135" label="Locations mobilières"></option><option value="614" label="Charges locatives et de copropriété"></option><option value="61521" label="Entretien et réparations – terrains"></option><option value="615221" label="Entretien et réparations – bâtiments publics"></option><option value="615231" label="Entretien et réparations – voiries"></option><option value="615232" label="Entretien et réparations – réseaux"></option><option value="61551" label="Entretien et réparations – matériel roulant"></option><option value="61558" label="Entretien et réparations – autres biens mobiliers"></option><option value="6156" label="Maintenance"></option><option value="6161" label="Assurances multirisques"></option><option value="6168" label="Autres primes d’assurances"></option><option value="617" label="Études et recherches"></option><option value="6182" label="Documentation générale et technique"></option><option value="6184" label="Versements à des organismes de formation"></option><option value="622" label="Rémunérations d’intermédiaires et honoraires"></option><option value="6226" label="Honoraires"></option><option value="6227" label="Frais d’actes et de contentieux"></option><option value="6228" label="Divers (rémunérations d’intermédiaires)"></option><option value="6231" label="Annonces et insertions"></option><option value="6236" label="Catalogues et imprimés"></option><option value="6251" label="Voyages et déplacements"></option><option value="6256" label="Missions"></option><option value="6257" label="Réceptions"></option><option value="6261" label="Frais d’affranchissement"></option><option value="6262" label="Frais de télécommunications"></option><option value="627" label="Services bancaires et assimilés"></option><option value="6281" label="Concours divers (cotisations)"></option><option value="6288" label="Autres services extérieurs"></option><option value="63512" label="Taxes foncières"></option><option value="6358" label="Autres droits"></option><option value="6411" label="Personnel titulaire (M57 abrégée)"></option><option value="6451" label="Cotisations à l’URSSAF"></option><option value="65311" label="Indemnités du président"></option><option value="6531" label="Indemnités"></option><option value="6533" label="Cotisations de retraite"></option><option value="6534" label="Cotisations de sécurité sociale – part patronale"></option><option value="6558" label="Autres contributions obligatoires"></option><option value="6574" label="Subventions de fonctionnement aux associations"></option><option value="658" label="Charges diverses de gestion courante"></option><option value="66111" label="Intérêts réglés à l’échéance"></option><option value="6615" label="Intérêts des comptes courants et de dépôts"></option><option value="6718" label="Autres charges exceptionnelles sur opérations de gestion"></option><option value="673" label="Titres annulés (sur exercices antérieurs)"></option><option value="6811" label="Dotations aux amortissements des immobilisations"></option><option value="2031" label="Frais d’études (investissement)"></option><option value="2111" label="Terrains nus (investissement)"></option><option value="2151" label="Réseaux de voirie (investissement)"></option><option value="21531" label="Réseaux d’adduction d’eau (investissement)"></option><option value="21532" label="Réseaux d’assainissement (investissement)"></option><option value="2158" label="Autres installations, matériel et outillage techniques (investissement)"></option><option value="2183" label="Matériel informatique (investissement)"></option><option value="2188" label="Autres immobilisations corporelles (investissement)"></option><option value="2315" label="Installations, matériel et outillage techniques en cours (investissement)"></option><option value="1641" label="Emprunts en euros (remboursement du capital)"></option><option value="6421" label="Utilisé au bordereau B6 (annulation de titre) – à confirmer"></option></datalist><span class="suggestion-note">Suggestion historique à vérifier pour la dépense.</span></div>
+            <div class="field"><label for="supplier-iban">IBAN</label><input id="supplier-iban" autocomplete="off"></div>
+            <div class="field"><label for="supplier-bic">BIC</label><input id="supplier-bic" autocomplete="off"></div>
+            <div class="field"><label for="invoice-ref">Référence facture</label><input id="invoice-ref"></div>
+            <div class="field"><label for="invoice-date">Date de facture</label><input id="invoice-date" type="date"></div>
+            <div class="field full"><label for="invoice-purpose">Objet de la dépense ou période de service</label><input id="invoice-purpose" placeholder="Ex. entretien des espaces verts, période concernée"></div>
+            <div class="field full"><button type="button" class="detail-toggle" id="toggle-tax-details" aria-expanded="false" aria-controls="tax-details"><span class="detail-toggle-mark" aria-hidden="true">+</span><span>Ajouter le détail HT / TVA (facultatif)</span></button></div>
+            <div class="field full tax-details hidden" id="tax-details">
+              <div class="form-grid">
+                <div class="field"><label for="invoice-ht">Montant HT (€)</label><input id="invoice-ht" inputmode="decimal" placeholder="0,00"></div>
+                <div class="field"><label for="invoice-vat">Montant TVA (€)</label><input id="invoice-vat" inputmode="decimal" placeholder="0,00"></div>
+              </div>
+            </div>
+            <div class="field full hidden" id="remember-supplier-row"><label class="check-row" for="remember-supplier"><input id="remember-supplier" type="checkbox"><span>Mémoriser ce fournisseur et ses coordonnées sur cet appareil.</span></label></div>
+          </div>
+        </div>
+        <div class="field full">
+          <label for="invoice-file">Facture à joindre</label>
+          <input id="invoice-file" class="file-input" type="file" accept=".pdf,.jpg,.jpeg,.png" required>
+          <span class="file-help">Obligatoire · ouvrez la facture puis vérifiez visuellement le fournisseur et le TTC saisis.</span>
+          <div class="file-selected hidden" id="file-selected"><strong id="file-name"></strong><a class="file-open" id="file-open" href="#" target="_blank" rel="noopener">Ouvrir la facture</a></div>
+          <label class="check-row hidden" id="invoice-match-row" for="confirm-invoice-match">
+            <input id="confirm-invoice-match" type="checkbox">
+            <span>J’ai vérifié le fournisseur et le montant TTC. Si j’ai saisi la référence ou la date, je les ai aussi comparées à la facture.</span>
+          </label>
+        </div>
+        <div class="field full hidden" id="duplicate-warning-block">
+          <div class="duplicate-warning">Une facture de ce fournisseur avec cette référence existe déjà dans OSCAR. Vérifiez qu’il ne s’agit pas d’un double mandatement.</div>
+          <label class="check-row" for="confirm-duplicate"><input id="confirm-duplicate" type="checkbox"><span>J’ai vérifié qu’il s’agit bien d’une nouvelle facture ou d’une correction autorisée.</span></label>
+        </div>
+        <div class="field full"><span class="field-error" id="form-error" aria-live="polite"></span></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button button-outline" id="cancel-modal">Annuler</button>
+        <button type="submit" class="button" id="save-invoice-button">Ajouter à la liste</button>
+      </div>
+    </form>
+  </div>
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/carte/leaflet/leaflet.js"></script>
+  <script>
+    const screens = ["home", "settings", "invoices", "mandates", "bordereaux", "summary", "map", "cfu"];
+    const invoices = [];
+    const mandates = [];
+    const bordereaux = [];
+    const dossierFieldIds = {
+      name: "entity-name",
+      address: "entity-address",
+      ordonnateur: "entity-ordonnateur",
+      exercise: "exercise",
+      budget: "budget",
+      framework: "framework",
+      vote: "vote",
+    };
+    function readDossierSettings() {
+      return Object.fromEntries(Object.entries(dossierFieldIds).map(([key, id]) => [key, document.getElementById(id).value.trim()]));
+    }
+
+    function applyDossierSettings(settings) {
+      if (!settings || typeof settings !== "object") return;
+      Object.entries(dossierFieldIds).forEach(([key, id]) => {
+        if (typeof settings[key] === "string") document.getElementById(id).value = settings[key];
+      });
+    }
+
+    function updateDossierPresentation() {
+      const settings = readDossierSettings();
+      const name = settings.name || "Collectivité non renseignée";
+      document.getElementById("home-entity-summary").textContent = [settings.name, settings.budget].filter(Boolean).join(" · ");
+      document.getElementById("invoice-recipient-name").textContent = name;
+      document.getElementById("invoice-recipient-address").textContent = settings.address;
+    }
+
+    updateDossierPresentation();
+
+    const tiersTypes = {
+      societe: { cat: "50", natJur: "03", person: false },
+      association: { cat: "50", natJur: "06", person: false },
+      artisan: { cat: "01", natJur: "02", person: true },
+      particulier: { cat: "01", natJur: "01", person: true },
+      etat: { cat: "20", natJur: "07", person: false },
+      etablissement: { cat: "20", natJur: "08", person: false },
+    };
+    const supplierProfiles = {
+      arbres: { name: "Arbres et Jardins du Cens", address: "7 rue des Sports\n44119 Grandchamps des Fontaines", siret: "75178313700021", iban: "FR7614706000660007798926455", bic: "AGRIFRPP847", nature: "615231", tiersType: "societe" },
+      mma: { name: "MMA", address: "3 rue du Calvaire\nBP 81203\n44012 Nantes Cedex 1", siret: "", iban: "FR7630004002830001026014473", bic: "", nature: "6161", tiersType: "societe" },
+      bordet: { name: "Bordet/Hérault élagage", address: "9 La Renaulière\n44310 Saint-Colomban", siret: "", iban: "FR7610278361560001254000144", bic: "CMCIFR2A", nature: "615231", tiersType: "societe" },
+      "entre-terre": { name: "Entre Terre et Cimes - EIRL Ethis Pacaud", address: "44310 Saint-Philbert-de-Grand-Lieu", siret: "", iban: "FR7630047141340002004550147", bic: "CMCIFRPP", nature: "615231", tiersType: "societe" },
+      onf: { name: "ONF Végétis - Dir Centre Ouest Aquitaine", address: "18 rue de la Maison Rouge\n37510 Ballan-Miré", siret: "", iban: "FR7630004028370001104965494", bic: "", nature: "615231", tiersType: "etablissement" },
+      sgc: { name: "Service de gestion comptable", address: "44017 Saint-Herblain", siret: "", iban: "", bic: "", nature: "6558", tiersType: "etat" },
+      riviere: { name: "Jean-Claude Rivière", address: "3 rue du Petit Bois\n50700 Valognes", siret: "", iban: "FR7616606100310707913311121", bic: "", nature: "622", tiersType: "particulier", civilite: "Mr", firstName: "Jean-Claude", lastName: "Rivière" },
+      president: { name: "Indemnité du président - Julien Perykasza", address: "", siret: "", iban: "", bic: "", nature: "65311", tiersType: "particulier", civilite: "Mr", firstName: "Julien", lastName: "Perykasza" },
+    };
+    const customSupplierStorageKey = "asa-pes-custom-suppliers-v1";
+    try {
+      const savedProfiles = JSON.parse(localStorage.getItem(customSupplierStorageKey) || "{}");
+      Object.entries(savedProfiles).forEach(([key, profile]) => {
+        if (key.startsWith("custom-") && profile && typeof profile.name === "string") supplierProfiles[key] = profile;
+      });
+    } catch { }
+    const supplierProfileSelect = document.getElementById("supplier-profile");
+    const otherSupplierOption = supplierProfileSelect.querySelector('option[value="autre"]');
+    Object.entries(supplierProfiles).filter(([key]) => key.startsWith("custom-")).forEach(([key, profile]) => {
+      supplierProfileSelect.insertBefore(new Option(profile.name, key), otherSupplierOption);
+    });
+    let invoiceSequence = 0;
+    let bordereauSequence = 0;
+    let editingInvoiceId = null;
+    let editingMandateId = null;
+    let editingBordereauId = null;
+    let activeBordereauId = null;
+    const replacedFileIds = new Set();
+    const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+    const neighborhoodRoads = [
+      { name: "Rue des Glénans", color: "#df5547", segments: [
+        [[-1.6040454,47.2513212],[-1.6038484,47.2512072],[-1.6037195,47.2511411],[-1.6035765,47.2510955],[-1.6034636,47.251099],[-1.6032972,47.251191],[-1.6031788,47.2513241]],
+        [[-1.6009738,47.2526016],[-1.600999,47.2525874],[-1.6010289,47.2525687],[-1.6010855,47.2525222],[-1.6010946,47.2525131],[-1.6012296,47.2523787],[-1.6014757,47.2521515],[-1.6015769,47.2520732],[-1.6017717,47.2519305],[-1.6019128,47.251835],[-1.6021091,47.2517202],[-1.6024021,47.2515684],[-1.6025074,47.2515204],[-1.6026367,47.2514805],[-1.6031788,47.2513241],[-1.6034438,47.2513086],[-1.6040454,47.2513212],[-1.6042543,47.2513299],[-1.6044154,47.2513274],[-1.604659,47.2512678],[-1.6048095,47.2512036],[-1.6049246,47.2511256],[-1.605249,47.2507943],[-1.6052581,47.2507851],[-1.6053535,47.2507261]],
+        [[-1.6034636,47.251099],[-1.6034163,47.2510072],[-1.6030012,47.2508202]]
+      ] },
+      { name: "Avenue de Cornouaille", color: "#267eaa", segments: [
+        [[-1.6009446,47.2527576],[-1.6010175,47.2528074],[-1.60106,47.2528364],[-1.6011851,47.2529131],[-1.6013057,47.2529842],[-1.6022725,47.2534266],[-1.602373,47.2535128],[-1.6024847,47.2535596],[-1.6025483,47.2535863],[-1.6025746,47.2535997],[-1.6026745,47.2536162],[-1.6041124,47.2542942],[-1.6041672,47.2543255],[-1.6042169,47.2543539]],
+        [[-1.6042914,47.254294],[-1.6041632,47.2542393],[-1.6035812,47.2539688],[-1.6027192,47.253568],[-1.6026707,47.2535122],[-1.6026423,47.2534948],[-1.6025724,47.2534659],[-1.6024769,47.2534151],[-1.6023122,47.2533799],[-1.6016677,47.253074],[-1.6013442,47.2529205],[-1.6012163,47.2528481],[-1.6010985,47.2527623],[-1.6010775,47.2527472],[-1.6010604,47.2527266],[-1.6010376,47.2526989]],
+        [[-1.6025483,47.2535863],[-1.6026235,47.2535131],[-1.6026423,47.2534948]],
+        [[-1.6004296,47.252307],[-1.6004789,47.2523548],[-1.6007224,47.2525921],[-1.6007776,47.2526353],[-1.6008016,47.2526541]],
+        [[-1.6025724,47.2534659],[-1.602498,47.2535454],[-1.6024847,47.2535596]]
+      ] },
+      { name: "Avenue de la Cholière", color: "#d39712", segments: [
+        [[-1.6096671,47.2485468],[-1.6096305,47.2485612],[-1.6095357,47.2485986],[-1.6094083,47.2486701],[-1.6092083,47.2488258],[-1.6090843,47.2489223],[-1.6090216,47.2489711],[-1.6090039,47.2489849]],
+        [[-1.6079945,47.2498657],[-1.6078618,47.2499589],[-1.6075668,47.2502052],[-1.6071909,47.2505363],[-1.6069861,47.2507094]],
+        [[-1.6069861,47.2507094],[-1.6068897,47.2507888],[-1.6065889,47.2510363],[-1.606523,47.2510911]],
+        [[-1.606523,47.2510911],[-1.6064708,47.2511352],[-1.6063896,47.2512172],[-1.6063253,47.2512822],[-1.6061959,47.2513924],[-1.6060796,47.251491],[-1.6057688,47.2517545],[-1.6054976,47.2519939],[-1.6053718,47.2521308]],
+        [[-1.6042581,47.2544502],[-1.6042107,47.2544812],[-1.6041769,47.2545033],[-1.6035981,47.2548221],[-1.6034987,47.2548772],[-1.6032315,47.255037],[-1.6031774,47.2550623],[-1.6031433,47.2550783]],
+        [[-1.6046302,47.253835],[-1.6045301,47.2540345],[-1.6044795,47.2541257],[-1.6044565,47.2541672],[-1.6044291,47.2541957],[-1.6043776,47.2542493],[-1.6043434,47.2542849]],
+        [[-1.6044879,47.254359],[-1.6045311,47.2542441],[-1.6045456,47.2542014],[-1.6046302,47.253835]],
+        [[-1.6090039,47.2489849],[-1.6087877,47.2491579],[-1.6085332,47.2493776],[-1.6083861,47.2495088],[-1.6082469,47.249633],[-1.6081801,47.2497078]],
+        [[-1.6053718,47.2521308],[-1.6052628,47.2522623],[-1.6051709,47.2523912],[-1.6051215,47.2524627],[-1.6050785,47.2525351],[-1.6050106,47.2526584],[-1.604955,47.2527814],[-1.6048923,47.2529538],[-1.6047711,47.253355],[-1.6046302,47.253835]]
+      ] },
+      { name: "Rue de Beg-Meil", color: "#8055a3", segments: [
+        [[-1.6037237,47.252658],[-1.6037238,47.2527824],[-1.6034549,47.2530664]]
+      ] },
+      { name: "Rue de la Laïta", color: "#23866a", segments: [
+        [[-1.6044154,47.2513274],[-1.604425,47.25136],[-1.604439,47.2514077],[-1.6044154,47.2515138],[-1.6043639,47.2516063],[-1.6043009,47.2517018],[-1.6042438,47.2517817],[-1.6041315,47.2518979],[-1.6040668,47.2519625],[-1.6039707,47.2520513]],
+        [[-1.6039707,47.2520513],[-1.6039008,47.2521285],[-1.6038517,47.2521427],[-1.6038054,47.252136],[-1.6034948,47.2519964],[-1.6034554,47.2519623],[-1.6034734,47.2519225],[-1.6035063,47.2518943],[-1.6035539,47.2518794],[-1.603601,47.2518836],[-1.6039707,47.2520513]]
+      ] },
+      { name: "Rue de Kerfany", color: "#c14e80", segments: [
+        [[-1.6028401,47.2522391],[-1.6026449,47.252278],[-1.6022405,47.2524971]]
+      ] },
+      { name: "Rue du Belon", color: "#5c5962", segments: [
+        [[-1.6014757,47.2521515],[-1.6015391,47.2521802],[-1.6022405,47.2524971],[-1.6034549,47.2530664],[-1.6038517,47.2532481],[-1.6039506,47.2533362],[-1.6039528,47.2534215]]
+      ] }
+    ];
+    const oddCholiereAddresses = [[1,47.2549897,-1.603126],[5,47.2546143,-1.6038066],[9,47.2540952,-1.6043829],[11,47.2540117,-1.6044171],[13,47.2538873,-1.6044559],[15,47.2537667,-1.6044929],[17,47.2536454,-1.6045296],[19,47.2535234,-1.6045676],[21,47.2533883,-1.6046091],[23,47.2532379,-1.6046534],[25,47.2530865,-1.6046981],[29,47.2527909,-1.6047955],[51,47.2513486,-1.6058467]];
+    let neighborhoodMap = null;
+
+    function initializeNeighborhoodMap() {
+      if (!window.L) {
+        document.getElementById("map-status").textContent = "La bibliothèque de carte est introuvable. Vérifiez que le dossier carte est présent à côté de OSCAR.exe.";
+        return;
+      }
+      if (!neighborhoodMap) {
+        neighborhoodMap = L.map("neighborhood-map", { scrollWheelZoom: false, minZoom: 15, maxZoom: 19, maxBounds: [[47.2470, -1.6115], [47.2565, -1.5985]] }).setView([47.252, -1.604], 16);
+        const mapStatus = document.getElementById("map-status");
+        const imagery = L.tileLayer("/carte/tuiles/{z}/{x}/{y}.jpg", {
+          minZoom: 15,
+          maxZoom: 19,
+          attribution: '<a href="https://www.ign.fr/">© IGN – Géoplateforme</a> | <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
+        });
+        imagery.on("tileerror", () => { mapStatus.textContent = "Fond aérien incomplet : dossier carte absent ou zone hors couverture."; });
+        imagery.addTo(neighborhoodMap);
+        const features = neighborhoodRoads.flatMap((road) => road.segments.map((coordinates) => ({
+          type: "Feature",
+          properties: { name: road.name, color: road.color },
+          geometry: { type: "LineString", coordinates }
+        })));
+        const roadData = { type: "FeatureCollection", features };
+        L.geoJSON(roadData, { style: { color: "#fff", weight: 9, opacity: .9, lineCap: "round", lineJoin: "round" } }).addTo(neighborhoodMap);
+        const roadsLayer = L.geoJSON(roadData, {
+          style: (feature) => ({ color: feature.properties.color, weight: 5, opacity: .98, dashArray: feature.properties.name === "Avenue de la Cholière" ? "8 7" : null, lineCap: "round", lineJoin: "round" }),
+          onEachFeature: (feature, layer) => layer.bindTooltip(feature.properties.name)
+        }).addTo(neighborhoodMap);
+        oddCholiereAddresses.forEach(([number, latitude, longitude]) => {
+          L.circleMarker([latitude, longitude], { radius: 3, color: "#fff", weight: 1, fillColor: "#d34f31", fillOpacity: 1 })
+            .bindTooltip(String(number), { permanent: true, direction: "center", className: "odd-address-label", opacity: 1 })
+            .bindPopup(`Avenue de la Cholière · n° ${number}<br>Adresse impaire relevée dans OpenStreetMap.`)
+            .addTo(neighborhoodMap);
+        });
+        neighborhoodMap.fitBounds(roadsLayer.getBounds().pad(.08));
+        mapStatus.textContent = "Fond aérien IGN · adresses impaires issues d’OpenStreetMap.";
+      }
+      window.setTimeout(() => neighborhoodMap.invalidateSize(), 100);
+    }
+
+    function navigate(screen) {
+      if (!screens.includes(screen)) return;
+      document.querySelectorAll(".screen").forEach((item) => item.classList.remove("active"));
+      document.getElementById(`screen-${screen}`).classList.add("active");
+      document.querySelectorAll(".nav-button[data-screen]").forEach((button) => {
+        button.setAttribute("aria-current", button.dataset.screen === screen ? "page" : "false");
+      });
+      const screenLabels = { home: "Accueil", settings: "Paramètres", invoices: "Factures", mandates: "Mandats", bordereaux: "Bordereaux", summary: "Récapitulatif", map: "Carte du quartier", cfu: "Créer un CFU" };
+      document.getElementById("breadcrumb").textContent = screen === "home" ? "Accueil" : screen === "map" || screen === "settings" || screen === "cfu" ? screenLabels[screen] : `Nouvelle préparation / ${screenLabels[screen]}`;
+      if (screen === "map") initializeNeighborhoodMap();
+      if (screen === "home") renderHomeTables();
+      if (screen === "cfu") cfu.open();
+      if (screen === "invoices") document.getElementById("current-exercise").textContent = document.getElementById("exercise").value;
+      if (screen === "mandates") {
+        document.getElementById("mandate-exercise").textContent = document.getElementById("exercise").value;
+        renderMandates();
+      }
+      if (screen === "bordereaux") {
+        document.getElementById("bordereau-exercise").textContent = document.getElementById("exercise").value;
+        renderBordereauChoices();
+      }
+      if (screen === "summary") renderSummary();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.go)));
+    document.querySelectorAll("[data-screen]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.screen)));
+    document.querySelectorAll("[data-home-action]").forEach((button) => button.addEventListener("click", () => {
+      const destination = { invoice: "invoices", mandate: "mandates", bordereau: "bordereaux", cfu: "cfu" }[button.dataset.homeAction];
+      editingBordereauId = null;
+      editingMandateId = null;
+      if (destination) navigate(destination);
+    }));
+
+    const modal = document.getElementById("invoice-modal");
+    const form = document.getElementById("invoice-form");
+    const error = document.getElementById("form-error");
+    const taxDetails = document.getElementById("tax-details");
+    const taxToggle = document.getElementById("toggle-tax-details");
+    const advancedFields = document.getElementById("advanced-invoice-fields");
+    const advancedToggle = document.getElementById("toggle-advanced-fields");
+    const rememberSupplierRow = document.getElementById("remember-supplier-row");
+    const rememberSupplier = document.getElementById("remember-supplier");
+    const fileInput = document.getElementById("invoice-file");
+    const fileSelected = document.getElementById("file-selected");
+    const fileName = document.getElementById("file-name");
+    const fileOpen = document.getElementById("file-open");
+    const invoiceMatchRow = document.getElementById("invoice-match-row");
+    const confirmInvoiceMatch = document.getElementById("confirm-invoice-match");
+    const duplicateWarning = document.getElementById("duplicate-warning-block");
+    const confirmDuplicate = document.getElementById("confirm-duplicate");
+    let filePreviewUrl = null;
+
+    function normalizeInvoiceValue(value) {
+      return String(value ?? "").trim().toLocaleLowerCase("fr-FR").replace(/\s+/g, " ");
+    }
+
+    function hasDuplicateInvoice() {
+      const supplier = normalizeInvoiceValue(document.getElementById("supplier").value);
+      const reference = normalizeInvoiceValue(document.getElementById("invoice-ref").value);
+      const file = fileInput.files[0];
+      const amountText = document.getElementById("invoice-amount").value.trim().replace(/\s/g, "").replace(",", ".");
+      const amount = Number(amountText);
+      if (!supplier) return false;
+      return invoices.some((invoice) => {
+        if (invoice.id === editingInvoiceId) return false;
+        if (normalizeInvoiceValue(invoice.supplier) !== supplier) return false;
+        if (reference && normalizeInvoiceValue(invoice.reference) === reference) return true;
+        return Boolean(file) && normalizeInvoiceValue(invoice.filename) === normalizeInvoiceValue(file.name)
+          && Number.isFinite(amount) && Math.round(invoice.amount * 100) === Math.round(amount * 100);
+      });
+    }
+
+    function updateDuplicateWarning() {
+      const isDuplicate = hasDuplicateInvoice();
+      duplicateWarning.classList.toggle("hidden", !isDuplicate);
+      if (!isDuplicate) confirmDuplicate.checked = false;
+    }
+
+    function persistCustomSupplierProfile(profile) {
+      const normalizedName = normalizeInvoiceValue(profile.name);
+      const existingKey = Object.keys(supplierProfiles).find((key) => key.startsWith("custom-")
+        && normalizeInvoiceValue(supplierProfiles[key].name) === normalizedName);
+      const slug = normalizedName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `fournisseur-${Date.now()}`;
+      const key = existingKey || `custom-${slug}`;
+      const previous = supplierProfiles[key];
+      supplierProfiles[key] = profile;
+      try {
+        const savedProfiles = Object.fromEntries(Object.entries(supplierProfiles).filter(([profileKey]) => profileKey.startsWith("custom-")));
+        localStorage.setItem(customSupplierStorageKey, JSON.stringify(savedProfiles));
+      } catch {
+        if (previous) supplierProfiles[key] = previous;
+        else delete supplierProfiles[key];
+        return false;
+      }
+      if (!existingKey) supplierProfileSelect.insertBefore(new Option(profile.name, key), otherSupplierOption);
+      supplierProfileSelect.value = key;
+      rememberSupplier.checked = false;
+      rememberSupplierRow.classList.add("hidden");
+      return true;
+    }
+
+    function applyTiersFields(profile) {
+      document.getElementById("supplier-type").value = profile?.tiersType && tiersTypes[profile.tiersType] ? profile.tiersType : "societe";
+      document.getElementById("supplier-civilite").value = profile?.civilite || "Mr";
+      document.getElementById("supplier-firstname").value = profile?.firstName || "";
+      document.getElementById("supplier-lastname").value = profile?.lastName || "";
+      updatePersonFields();
+    }
+
+    function updatePersonFields() {
+      const isPerson = tiersTypes[document.getElementById("supplier-type").value].person;
+      document.querySelectorAll(".person-field").forEach((field) => field.classList.toggle("hidden", !isPerson));
+    }
+
+    function readTiersFields() {
+      const type = document.getElementById("supplier-type").value;
+      const isPerson = tiersTypes[type].person;
+      return {
+        tiersType: type,
+        civilite: isPerson ? document.getElementById("supplier-civilite").value : "",
+        firstName: isPerson ? document.getElementById("supplier-firstname").value.trim() : "",
+        lastName: isPerson ? document.getElementById("supplier-lastname").value.trim() : "",
+      };
+    }
+
+    document.getElementById("supplier-type").addEventListener("change", updatePersonFields);
+
+    supplierProfileSelect.addEventListener("change", (event) => {
+      const profile = supplierProfiles[event.target.value];
+      applyTiersFields(profile);
+      if (!profile) {
+        document.getElementById("supplier").value = "";
+        document.getElementById("supplier-address").value = "";
+        document.getElementById("supplier-siret").value = "";
+        document.getElementById("supplier-iban").value = "";
+        document.getElementById("supplier-bic").value = "";
+        document.getElementById("supplier-nature").value = "";
+        const isOtherSupplier = event.target.value === "autre";
+        advancedFields.classList.toggle("hidden", !isOtherSupplier);
+        advancedToggle.setAttribute("aria-expanded", String(isOtherSupplier));
+        advancedToggle.querySelector(".detail-toggle-mark").textContent = isOtherSupplier ? "−" : "+";
+        rememberSupplierRow.classList.toggle("hidden", !isOtherSupplier);
+        rememberSupplier.checked = false;
+        if (isOtherSupplier) document.getElementById("supplier").focus();
+        updateDuplicateWarning();
+        return;
+      }
+      document.getElementById("supplier").value = profile.name;
+      document.getElementById("supplier-address").value = profile.address;
+      document.getElementById("supplier-siret").value = profile.siret;
+      document.getElementById("supplier-iban").value = profile.iban;
+      document.getElementById("supplier-bic").value = profile.bic;
+      document.getElementById("supplier-nature").value = profile.nature;
+      rememberSupplierRow.classList.add("hidden");
+      updateDuplicateWarning();
+    });
+    advancedToggle.addEventListener("click", () => {
+      const isExpanded = advancedToggle.getAttribute("aria-expanded") === "true";
+      advancedToggle.setAttribute("aria-expanded", String(!isExpanded));
+      advancedFields.classList.toggle("hidden", isExpanded);
+      advancedToggle.querySelector(".detail-toggle-mark").textContent = isExpanded ? "+" : "−";
+    });
+    document.getElementById("supplier").addEventListener("input", updateDuplicateWarning);
+    document.getElementById("invoice-ref").addEventListener("input", updateDuplicateWarning);
+    document.getElementById("invoice-amount").addEventListener("input", updateDuplicateWarning);
+
+    function resetAttachmentUI() {
+      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+      filePreviewUrl = null;
+      fileSelected.classList.add("hidden");
+      invoiceMatchRow.classList.add("hidden");
+      confirmInvoiceMatch.checked = false;
+      confirmInvoiceMatch.required = false;
+      fileOpen.removeAttribute("href");
+      fileName.textContent = "";
+    }
+
+    function showExistingAttachment(invoice) {
+      if (!invoice?.file) return;
+      filePreviewUrl = URL.createObjectURL(invoice.file);
+      fileName.textContent = invoice.filename || invoice.file.name;
+      fileOpen.href = filePreviewUrl;
+      fileSelected.classList.remove("hidden");
+      invoiceMatchRow.classList.remove("hidden");
+      confirmInvoiceMatch.required = true;
+    }
+
+    const openModal = (invoice = null) => {
+      editingInvoiceId = invoice?.id || null;
+      form.reset();
+      applyTiersFields(null);
+      error.textContent = "";
+      resetAttachmentUI();
+      duplicateWarning.classList.add("hidden");
+      confirmDuplicate.checked = false;
+      advancedFields.classList.add("hidden");
+      advancedToggle.setAttribute("aria-expanded", "false");
+      advancedToggle.querySelector(".detail-toggle-mark").textContent = "+";
+      rememberSupplierRow.classList.add("hidden");
+      rememberSupplier.checked = false;
+      taxDetails.classList.add("hidden");
+      taxToggle.setAttribute("aria-expanded", "false");
+      taxToggle.querySelector(".detail-toggle-mark").textContent = "+";
+      document.getElementById("modal-title").textContent = invoice ? "Modifier une facture" : "Ajouter une facture";
+      document.getElementById("save-invoice-button").textContent = invoice ? "Enregistrer les modifications" : "Ajouter à la liste";
+      fileInput.required = !invoice?.file;
+      if (invoice) {
+        const profileKey = Object.keys(supplierProfiles).find((key) => normalizeInvoiceValue(supplierProfiles[key].name) === normalizeInvoiceValue(invoice.supplier));
+        supplierProfileSelect.value = profileKey || "autre";
+        supplierProfileSelect.dispatchEvent(new Event("change"));
+        advancedFields.classList.remove("hidden");
+        advancedToggle.setAttribute("aria-expanded", "true");
+        advancedToggle.querySelector(".detail-toggle-mark").textContent = "−";
+        rememberSupplierRow.classList.add("hidden");
+        document.getElementById("supplier").value = invoice.supplier || "";
+        document.getElementById("supplier-type").value = invoice.tiersType || "societe";
+        updatePersonFields();
+        document.getElementById("supplier-civilite").value = invoice.civilite || "Mr";
+        document.getElementById("supplier-firstname").value = invoice.firstName || "";
+        document.getElementById("supplier-lastname").value = invoice.lastName || "";
+        document.getElementById("supplier-address").value = invoice.supplierAddress || "";
+        document.getElementById("supplier-siret").value = invoice.supplierSiret || "";
+        document.getElementById("supplier-iban").value = invoice.supplierIban || "";
+        document.getElementById("supplier-bic").value = invoice.supplierBic || "";
+        document.getElementById("supplier-nature").value = invoice.nature || "";
+        document.getElementById("invoice-purpose").value = invoice.purpose || "";
+        document.getElementById("invoice-ref").value = invoice.reference || "";
+        document.getElementById("invoice-date").value = invoice.date || "";
+        document.getElementById("invoice-amount").value = String(invoice.amount).replace(".", ",");
+        if (invoice.amountHt !== null && invoice.amountHt !== undefined && invoice.vatAmount !== null && invoice.vatAmount !== undefined) {
+          document.getElementById("invoice-ht").value = String(invoice.amountHt).replace(".", ",");
+          document.getElementById("invoice-vat").value = String(invoice.vatAmount).replace(".", ",");
+          taxDetails.classList.remove("hidden");
+          taxToggle.setAttribute("aria-expanded", "true");
+          taxToggle.querySelector(".detail-toggle-mark").textContent = "−";
+        }
+        showExistingAttachment(invoice);
+        updateDuplicateWarning();
+      }
+      modal.classList.add("open");
+      supplierProfileSelect.focus();
+    };
+    const closeModal = () => {
+      modal.classList.remove("open");
+      editingInvoiceId = null;
+    };
+    fileInput.addEventListener("change", () => {
+      error.textContent = "";
+      const file = fileInput.files[0];
+      resetAttachmentUI();
+      const currentInvoice = invoices.find((invoice) => invoice.id === editingInvoiceId);
+      if (!file) {
+        showExistingAttachment(currentInvoice);
+        fileInput.required = !currentInvoice?.file;
+        return;
+      }
+      filePreviewUrl = URL.createObjectURL(file);
+      fileName.textContent = file.name;
+      fileOpen.href = filePreviewUrl;
+      fileSelected.classList.remove("hidden");
+      invoiceMatchRow.classList.remove("hidden");
+      fileInput.required = false;
+      confirmInvoiceMatch.required = true;
+      updateDuplicateWarning();
+    });
+    taxToggle.addEventListener("click", () => {
+      const isExpanded = taxToggle.getAttribute("aria-expanded") === "true";
+      taxToggle.setAttribute("aria-expanded", String(!isExpanded));
+      taxDetails.classList.toggle("hidden", isExpanded);
+      taxToggle.querySelector(".detail-toggle-mark").textContent = isExpanded ? "+" : "−";
+    });
+    document.getElementById("add-invoice").addEventListener("click", () => openModal());
+    document.getElementById("close-modal").addEventListener("click", closeModal);
+    document.getElementById("cancel-modal").addEventListener("click", closeModal);
+    modal.addEventListener("click", (event) => { if (event.target === modal) closeModal(); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeModal(); });
+
+    function editInvoice(id) {
+      const invoice = invoices.find((item) => item.id === id);
+      if (!invoice) return;
+      const mandate = mandates.find((item) => item.invoiceIds.includes(id));
+      const bordereau = mandate?.bordereauId ? bordereaux.find((item) => item.id === mandate.bordereauId) : null;
+      if (bordereau?.pes) {
+        showToast(`La facture est dans le bordereau ${bordereau.id}, dont le PES a déjà été généré. Supprimez-le avant de modifier cette facture.`);
+        return;
+      }
+      navigate("invoices");
+      openModal(invoice);
+    }
+
+    function getInvoiceStageIssues(invoice) {
+      const issues = [];
+      const label = `Facture ${invoice.reference || invoice.id}`;
+      if (!invoice.supplier?.trim()) issues.push({ level: "error", text: `${label} : nom du fournisseur manquant.` });
+      if (!Number.isFinite(invoice.amount) || invoice.amount <= 0) issues.push({ level: "error", text: `${label} : montant TTC invalide.` });
+      if (!invoice.file || !pjFileName(invoice.file.name)) issues.push({ level: "error", text: `${label} : pièce jointe manquante ou nom de fichier sans extension valide.` });
+      else if (invoice.file.size === 0) issues.push({ level: "error", text: `${label} : le fichier de facture est vide.` });
+      const type = tiersTypes[invoice.tiersType] ? invoice.tiersType : "societe";
+      if (!tiersTypes[type].person && !invoice.supplierSiret) issues.push({ level: "warn", text: `${label} (${invoice.supplier}) : SIRET manquant.` });
+      else if (invoice.supplierSiret && !isValidSiret(invoice.supplierSiret)) issues.push({ level: "error", text: `${label} (${invoice.supplier}) : SIRET invalide.` });
+      if (!parseAddress(invoice.supplierAddress)) issues.push({ level: "error", text: `${label} (${invoice.supplier}) : adresse incomplète (dernière ligne « code postal ville » attendue).` });
+      if (!/^\d{1,12}$/.test(invoice.nature || "")) issues.push({ level: "error", text: `${label} : imputation M57 numérique requise.` });
+      if (tiersTypes[type].person && (!invoice.firstName || !invoice.lastName)) issues.push({ level: "error", text: `${label} : prénom et nom de famille requis.` });
+      if (invoice.supplierIban && !isValidIban(invoice.supplierIban)) issues.push({ level: "error", text: `${label} : IBAN invalide.` });
+      if (!invoice.supplierIban) issues.push({ level: "warn", text: `${label} (${invoice.supplier}) : IBAN absent.` });
+      if (invoice.supplierIban && invoice.supplierBic && !/^[A-Z]{6}[A-Z2-9][A-NP-Z0-9]([A-Z0-9]{3})?$/.test(invoice.supplierBic)) {
+        issues.push({ level: "error", text: `${label} (${invoice.supplier}) : BIC invalide.` });
+      }
+      if (invoice.amountHt !== null && invoice.amountHt !== undefined && invoice.vatAmount !== null && invoice.vatAmount !== undefined
+        && (invoice.amountHt < 0 || invoice.vatAmount < 0 || Math.round((invoice.amountHt + invoice.vatAmount) * 100) !== Math.round(invoice.amount * 100))) {
+        issues.push({ level: "error", text: `${label} : HT + TVA différent du TTC.` });
+      }
+      return issues;
+    }
+
+    function renderStageChecks(containerId, checks, emptyText) {
+      const list = document.getElementById(containerId);
+      list.replaceChildren();
+      const entries = checks.length ? checks : [{ level: "ok", text: emptyText }];
+      entries.forEach((check) => {
+        const item = document.createElement("li");
+        item.className = `check-item${check.level === "error" ? " failed" : check.level === "warn" ? " warn" : ""}`;
+        const icon = document.createElement("span");
+        icon.className = "check-icon";
+        icon.textContent = check.level === "error" ? "!" : check.level === "warn" ? "⚠" : "✓";
+        const text = document.createElement("span");
+        text.textContent = check.text;
+        item.append(icon, text);
+        if (check.invoiceId) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "row-action edit check-action";
+          button.textContent = "Modifier";
+          button.addEventListener("click", () => editInvoice(check.invoiceId));
+          item.append(button);
+        }
+        list.append(item);
+      });
+    }
+
+    function renderInvoiceStageChecks() {
+      const checks = invoices.flatMap((invoice) => getInvoiceStageIssues(invoice).map((issue) => ({ ...issue, invoiceId: invoice.id })));
+      renderStageChecks("invoice-stage-checks", checks, invoices.length ? "Les contrôles principaux des factures sont satisfaisants." : "Aucune facture à contrôler.");
+    }
+
+    function getBordereauIdForInvoice(invoiceId) {
+      return mandates.find((mandate) => mandate.invoiceIds.includes(invoiceId))?.bordereauId || null;
+    }
+
+    function isBordereauFrozen(bordereauId) {
+      return Boolean(bordereaux.find((bordereau) => bordereau.id === bordereauId)?.pes);
+    }
+
+    function invoiceTiersIdentity(invoice) {
+      return JSON.stringify([invoice.supplier, invoice.tiersType, invoice.supplierSiret, invoice.supplierAddress, invoice.supplierIban, invoice.supplierBic, invoice.firstName, invoice.lastName]);
+    }
+
+    function renderMandateStageChecks(groups) {
+      const checks = [];
+      groups.forEach((members, groupId) => {
+        const label = `Mandat ${groupId}`;
+        if (new Set(members.map(invoiceTiersIdentity)).size > 1) {
+          checks.push({ level: "error", text: `${label} : les factures regroupées n’ont pas les mêmes coordonnées de fournisseur. Séparez-les ou harmonisez leurs coordonnées.`, invoiceId: members[members.length - 1].id });
+        }
+        const boardIds = new Set(members.map((invoice) => getBordereauIdForInvoice(invoice.id)));
+        if (boardIds.size > 1) checks.push({ level: "error", text: `${label} : les factures ne relèvent pas du même bordereau.`, invoiceId: members[members.length - 1].id });
+        members.forEach((invoice) => {
+          getInvoiceStageIssues(invoice).forEach((issue) => checks.push({ ...issue, invoiceId: invoice.id }));
+        });
+      });
+      return checks;
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const existingInvoice = invoices.find((invoice) => invoice.id === editingInvoiceId);
+      if (editingInvoiceId && !existingInvoice) {
+        error.textContent = "Cette facture n’existe plus dans la préparation.";
+        return;
+      }
+      const supplierName = document.getElementById("supplier").value.trim();
+      if (!supplierName) {
+        advancedFields.classList.remove("hidden");
+        advancedToggle.setAttribute("aria-expanded", "true");
+        advancedToggle.querySelector(".detail-toggle-mark").textContent = "−";
+        error.textContent = "Choisissez un fournisseur habituel ou sélectionnez Autre et saisissez son nom.";
+        document.getElementById("supplier").focus();
+        return;
+      }
+      if (!fileInput.files[0] && !existingInvoice?.file) {
+        error.textContent = "Joignez le fichier de la facture avant de continuer.";
+        fileInput.focus();
+        return;
+      }
+      if (!confirmInvoiceMatch.checked) {
+        error.textContent = "Ouvrez la facture et confirmez la vérification des informations saisies.";
+        confirmInvoiceMatch.focus();
+        return;
+      }
+      if (hasDuplicateInvoice() && !confirmDuplicate.checked) {
+        error.textContent = "Confirmez que cette facture n’est pas un doublon avant de continuer.";
+        confirmDuplicate.focus();
+        return;
+      }
+      const amountText = document.getElementById("invoice-amount").value.trim().replace(/\s/g, "").replace(",", ".");
+      const amount = Number(amountText);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        error.textContent = "Saisissez un montant valide supérieur à zéro.";
+        document.getElementById("invoice-amount").focus();
+        return;
+      }
+      const hasTaxDetails = taxToggle.getAttribute("aria-expanded") === "true";
+      let amountHt = null;
+      let vatAmount = null;
+      if (hasTaxDetails) {
+        const htInput = document.getElementById("invoice-ht");
+        const vatInput = document.getElementById("invoice-vat");
+        const htText = htInput.value.trim().replace(/\s/g, "").replace(",", ".");
+        const vatText = vatInput.value.trim().replace(/\s/g, "").replace(",", ".");
+        amountHt = Number(htText);
+        vatAmount = Number(vatText);
+        if (!htText || !vatText || !Number.isFinite(amountHt) || !Number.isFinite(vatAmount) || amountHt < 0 || vatAmount < 0) {
+          error.textContent = "Saisissez des montants HT et TVA valides, ou repliez le détail.";
+          (!htText || !Number.isFinite(amountHt) || amountHt < 0 ? htInput : vatInput).focus();
+          return;
+        }
+        if (Math.round((amountHt + vatAmount) * 100) !== Math.round(amount * 100)) {
+          error.textContent = "Le montant HT et la TVA doivent correspondre au montant TTC.";
+          htInput.focus();
+          return;
+        }
+      }
+      const newFile = fileInput.files[0];
+      const file = newFile || existingInvoice?.file || null;
+      const savedSupplierProfile = supplierProfileSelect.value === "autre" && rememberSupplier.checked
+        ? persistCustomSupplierProfile({
+          name: supplierName,
+          address: document.getElementById("supplier-address").value.trim(),
+          siret: document.getElementById("supplier-siret").value.trim().replace(/\s/g, ""),
+          iban: document.getElementById("supplier-iban").value.trim().replace(/\s/g, "").toUpperCase(),
+          bic: document.getElementById("supplier-bic").value.trim().replace(/\s/g, "").toUpperCase(),
+          nature: document.getElementById("supplier-nature").value.trim(),
+          ...readTiersFields(),
+        })
+        : false;
+      const values = {
+        supplier: supplierName,
+        ...readTiersFields(),
+        supplierAddress: document.getElementById("supplier-address").value.trim(),
+        supplierSiret: document.getElementById("supplier-siret").value.trim().replace(/\s/g, ""),
+        supplierIban: document.getElementById("supplier-iban").value.trim().replace(/\s/g, "").toUpperCase(),
+        supplierBic: document.getElementById("supplier-bic").value.trim().replace(/\s/g, "").toUpperCase(),
+        nature: document.getElementById("supplier-nature").value.trim(),
+        purpose: document.getElementById("invoice-purpose").value.trim(),
+        reference: document.getElementById("invoice-ref").value.trim(),
+        date: document.getElementById("invoice-date").value,
+        amount,
+        amountHt,
+        vatAmount,
+        file,
+        filename: file ? file.name : existingInvoice?.filename || "Aucun fichier",
+      };
+      if (existingInvoice) {
+        Object.assign(existingInvoice, values);
+        if (newFile) replacedFileIds.add(existingInvoice.id);
+        refreshFinancialStateFromInvoices();
+      } else {
+        invoiceSequence += 1;
+        const invoiceId = `F-${String(invoiceSequence).padStart(3, "0")}`;
+        const defaultMandateId = `M-${String(invoiceSequence).padStart(3, "0")}`;
+        invoices.push({
+          id: invoiceId,
+          defaultMandateId,
+          mandateId: defaultMandateId,
+          ...values,
+          status: "Créée",
+        });
+      }
+      renderInvoices();
+      renderHomeTables();
+      renderMandates();
+      renderBordereauChoices();
+      saveState();
+      closeModal();
+      const message = existingInvoice
+        ? "Facture modifiée."
+        : savedSupplierProfile ? "Facture ajoutée; fournisseur mémorisé sur cet appareil." : "Facture ajoutée à la préparation.";
+      showToast(message);
+    });
+
+    function renderInvoices() {
+      const body = document.getElementById("invoice-rows");
+      body.replaceChildren();
+      if (invoices.length === 0) {
+        body.innerHTML = '<tr><td class="table-empty" colspan="6"><strong>Aucune facture ajoutée</strong><span>Ajoutez une première facture pour commencer.</span></td></tr>';
+      } else {
+        invoices.forEach((invoice) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `<td></td><td></td><td></td><td class="amount"></td><td></td><td></td>`;
+          row.cells[0].textContent = invoice.supplier;
+          row.cells[1].textContent = invoice.reference || "À relever sur la facture";
+          row.cells[2].textContent = invoice.date ? new Intl.DateTimeFormat("fr-FR").format(new Date(`${invoice.date}T12:00:00`)) : "À relever";
+          row.cells[3].textContent = money.format(invoice.amount);
+          if (invoice.amountHt !== null && invoice.vatAmount !== null) {
+            const breakdown = document.createElement("small");
+            breakdown.className = "amount-breakdown";
+            breakdown.textContent = `HT ${money.format(invoice.amountHt)} · TVA ${money.format(invoice.vatAmount)}`;
+            row.cells[3].append(breakdown);
+          }
+          row.cells[4].textContent = invoice.filename;
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "row-action edit";
+          edit.textContent = "Modifier";
+          edit.setAttribute("aria-label", `Modifier la facture ${invoice.reference || invoice.id}`);
+          edit.addEventListener("click", () => editInvoice(invoice.id));
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "row-action";
+          remove.textContent = "Supprimer";
+          remove.setAttribute("aria-label", `Supprimer la facture ${invoice.reference || invoice.id}`);
+          remove.addEventListener("click", () => deleteInvoice(invoice.id));
+          row.cells[5].append(edit, remove);
+          body.append(row);
+        });
+      }
+      const total = invoices.reduce((sum, invoice) => sum + invoice.amount, 0);
+      document.getElementById("total-value").textContent = money.format(total);
+      document.getElementById("invoice-total").classList.toggle("hidden", invoices.length === 0);
+      renderInvoiceStageChecks();
+      const hasBlockingChecks = invoices.some((invoice) => getInvoiceStageIssues(invoice).some((issue) => issue.level === "error"));
+      document.getElementById("next-mandat").disabled = invoices.length === 0 || hasBlockingChecks;
+    }
+
+    function renderMandates() {
+      const body = document.getElementById("mandate-rows");
+      const summary = document.getElementById("mandate-summary");
+      const editContext = document.getElementById("mandate-edit-context");
+      body.replaceChildren();
+      summary.replaceChildren();
+      const editedMandate = mandates.find((mandate) => mandate.id === editingMandateId);
+      editContext.classList.toggle("hidden", !editedMandate);
+      if (editedMandate) editContext.textContent = `Modification du mandat ${editedMandate.id} : ajustez l’affectation des factures puis confirmez la répartition.`;
+      document.getElementById("confirm-mandates").textContent = editedMandate?.bordereauId
+        ? "Enregistrer la répartition"
+        : "Confirmer et créer le bordereau →";
+      if (invoices.length === 0) {
+        body.innerHTML = '<tr><td class="table-empty" colspan="5"><strong>Aucune facture à répartir</strong><span>Ajoutez d’abord une facture.</span></td></tr>';
+        document.getElementById("mandate-count").textContent = "0 mandat";
+        document.getElementById("confirm-mandates").disabled = true;
+        renderStageChecks("mandate-stage-checks", [], "Aucun mandat à contrôler.");
+        return;
+      }
+
+      const lockedIds = new Set(mandates.filter((mandate) => isBordereauFrozen(mandate.bordereauId)).flatMap((mandate) => mandate.invoiceIds));
+      const groups = new Map();
+      invoices.forEach((invoice) => {
+        if (!groups.has(invoice.mandateId)) groups.set(invoice.mandateId, []);
+        groups.get(invoice.mandateId).push(invoice);
+      });
+
+      invoices.forEach((invoice) => {
+        const row = document.createElement("tr");
+        row.dataset.mandateId = invoice.mandateId;
+        if (invoice.mandateId === editingMandateId) row.classList.add("edit-focus");
+        row.innerHTML = '<td></td><td></td><td></td><td class="amount"></td><td></td>';
+        row.cells[0].textContent = invoice.supplier;
+        row.cells[1].textContent = invoice.reference;
+        row.cells[2].textContent = invoice.nature || "À confirmer";
+        row.cells[3].textContent = money.format(invoice.amount);
+
+        const assignment = document.createElement("select");
+        assignment.className = "assignment-select";
+        assignment.setAttribute("aria-label", `Mandat pour la facture ${invoice.reference}`);
+        const separate = document.createElement("option");
+        separate.value = invoice.defaultMandateId;
+        separate.textContent = "Garder dans un mandat séparé";
+        assignment.append(separate);
+
+        const invoiceBoardId = getBordereauIdForInvoice(invoice.id);
+        groups.forEach((members, groupId) => {
+          if (groupId === invoice.defaultMandateId || members.some((member) => lockedIds.has(member.id))) return;
+          if (getBordereauIdForInvoice(members[0].id) !== invoiceBoardId) return;
+          if (members[0].supplier.trim().toLocaleLowerCase("fr-FR") !== invoice.supplier.trim().toLocaleLowerCase("fr-FR")) return;
+          const option = document.createElement("option");
+          option.value = groupId;
+          option.textContent = `Regrouper dans ${groupId} (${members.length} facture${members.length > 1 ? "s" : ""})`;
+          assignment.append(option);
+        });
+        assignment.value = invoice.mandateId;
+        if (lockedIds.has(invoice.id)) {
+          assignment.disabled = true;
+          assignment.title = "Mandat déjà intégré à un bordereau : supprimez d’abord le bordereau pour le modifier.";
+        }
+        assignment.addEventListener("change", () => {
+          invoice.mandateId = assignment.value;
+          saveState();
+          renderMandates();
+        });
+        row.cells[4].append(assignment);
+        body.append(row);
+      });
+
+      groups.forEach((members, groupId) => {
+        const total = members.reduce((sum, invoice) => sum + invoice.amount, 0);
+        const row = document.createElement("div");
+        row.className = "mandate-summary-row";
+        const identity = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = `${groupId} · ${members[0].supplier}`;
+        const count = document.createElement("span");
+        const natureCodes = Array.from(new Set(members.map((invoice) => invoice.nature).filter(Boolean)));
+        const natureSummary = natureCodes.length > 1 ? `Imputations multiples : ${natureCodes.join(", ")}` : `Imputation ${natureCodes[0] || "à confirmer"}`;
+        count.textContent = `${members.length} facture${members.length > 1 ? "s" : ""} · ${natureSummary}`;
+        identity.append(title, count);
+        const amount = document.createElement("span");
+        amount.className = "mandate-total";
+        amount.textContent = money.format(total);
+        row.append(identity, amount);
+        summary.append(row);
+      });
+
+      document.getElementById("mandate-count").textContent = `${groups.size} mandat${groups.size > 1 ? "s" : ""}`;
+      const checks = renderMandateStageChecks(groups);
+      renderStageChecks("mandate-stage-checks", checks, "Les mandats et leurs factures sont cohérents.");
+      document.getElementById("confirm-mandates").disabled = checks.some((check) => check.level === "error");
+    }
+
+    function renderHomeTables() {
+      const invoiceRows = document.getElementById("home-invoice-rows");
+      const mandateRows = document.getElementById("home-mandate-rows");
+      const bordereauRows = document.getElementById("home-bordereau-rows");
+      invoiceRows.replaceChildren();
+      mandateRows.replaceChildren();
+      bordereauRows.replaceChildren();
+
+      if (invoices.length === 0) appendEmptyRow(invoiceRows, 5, "Aucune facture saisie");
+      invoices.forEach((invoice) => {
+        const row = document.createElement("tr");
+        appendCell(row, invoice.supplier);
+        appendCell(row, invoice.reference);
+        appendCell(row, money.format(invoice.amount));
+        appendStatusCell(row, invoice.status);
+        appendActionsCell(row, `la facture ${invoice.reference || invoice.id}`, () => editInvoice(invoice.id), () => deleteInvoice(invoice.id));
+        invoiceRows.append(row);
+      });
+
+      if (mandates.length === 0) appendEmptyRow(mandateRows, 6, "Aucun mandat créé");
+      mandates.forEach((mandate) => {
+        const row = document.createElement("tr");
+        appendCell(row, mandate.id);
+        appendCell(row, mandate.supplier);
+        appendCell(row, mandate.nature || "À confirmer");
+        appendCell(row, money.format(mandate.amount));
+        appendStatusCell(row, mandate.status);
+        appendActionsCell(row, `le mandat ${mandate.id}`, () => editMandate(mandate.id), () => deleteMandate(mandate.id));
+        mandateRows.append(row);
+      });
+
+      if (bordereaux.length === 0) appendEmptyRow(bordereauRows, 6, "Aucun bordereau créé");
+      bordereaux.forEach((bordereau) => {
+        const row = document.createElement("tr");
+        appendCell(row, bordereau.id);
+        appendCell(row, bordereau.date);
+        appendCell(row, String(bordereau.mandateIds.length));
+        appendCell(row, money.format(bordereau.amount));
+        appendStatusCell(row, bordereau.status);
+        appendActionsCell(row, `le bordereau ${bordereau.id}`, () => editBordereau(bordereau.id), () => deleteBordereau(bordereau.id));
+        bordereauRows.append(row);
+      });
+    }
+
+    function appendActionsCell(row, label, onEdit, onDelete) {
+      const cell = row.insertCell();
+      const actions = document.createElement("div");
+      actions.className = "row-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "row-action edit";
+      edit.textContent = "Modifier";
+      edit.setAttribute("aria-label", `Modifier ${label}`);
+      edit.addEventListener("click", onEdit);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "row-action";
+      remove.textContent = "Supprimer";
+      remove.setAttribute("aria-label", `Supprimer ${label}`);
+      remove.addEventListener("click", onDelete);
+      actions.append(edit, remove);
+      cell.append(actions);
+    }
+
+    function appendCell(row, value) {
+      const cell = row.insertCell();
+      cell.textContent = value;
+      return cell;
+    }
+
+    function appendEmptyRow(body, columnCount, message) {
+      const row = body.insertRow();
+      const cell = row.insertCell();
+      cell.colSpan = columnCount;
+      cell.className = "dashboard-empty";
+      cell.textContent = message;
+    }
+
+    function appendStatusCell(row, status) {
+      const cell = row.insertCell();
+      const badge = document.createElement("span");
+      badge.className = `status-badge${status === "Créée" || status === "Créé" ? " in-progress" : status.startsWith("Intégrée à") || status.startsWith("Intégré à") ? " complete" : ""}`;
+      badge.textContent = status;
+      cell.append(badge);
+    }
+
+    function mandateTotals(members) {
+      const natureCodes = Array.from(new Set(members.map((invoice) => invoice.nature).filter(Boolean)));
+      return {
+        amount: members.reduce((sum, invoice) => sum + invoice.amount, 0),
+        nature: natureCodes.length === 1 ? natureCodes[0] : natureCodes.length > 1 ? `Multiples : ${natureCodes.join(", ")}` : "À confirmer",
+      };
+    }
+
+    function refreshFinancialStateFromInvoices() {
+      mandates.forEach((mandate) => {
+        const members = mandate.invoiceIds.map((id) => invoices.find((invoice) => invoice.id === id)).filter(Boolean);
+        if (members.length === 0) return;
+        const suppliers = new Set(members.map((invoice) => invoice.supplier));
+        mandate.supplier = suppliers.size === 1 ? members[0].supplier : "Fournisseurs multiples";
+        Object.assign(mandate, mandateTotals(members));
+      });
+      bordereaux.forEach((bordereau) => {
+        bordereau.amount = mandates.filter((mandate) => bordereau.mandateIds.includes(mandate.id))
+          .reduce((sum, mandate) => sum + mandate.amount, 0);
+      });
+    }
+
+    function confirmMandateDistribution() {
+      const editedBordereauId = mandates.find((mandate) => mandate.id === editingMandateId)?.bordereauId || null;
+      const groups = new Map();
+      const frozenMandates = mandates.filter((mandate) => isBordereauFrozen(mandate.bordereauId));
+      const frozenInvoiceIds = new Set(frozenMandates.flatMap((mandate) => mandate.invoiceIds));
+      const previousBoardByInvoice = new Map();
+      mandates.filter((mandate) => !isBordereauFrozen(mandate.bordereauId)).forEach((mandate) => {
+        mandate.invoiceIds.forEach((invoiceId) => previousBoardByInvoice.set(invoiceId, mandate.bordereauId || null));
+      });
+      invoices.filter((invoice) => !frozenInvoiceIds.has(invoice.id)).forEach((invoice) => {
+        if (!groups.has(invoice.mandateId)) groups.set(invoice.mandateId, []);
+        groups.get(invoice.mandateId).push(invoice);
+      });
+      for (const [id, members] of groups) {
+        if (new Set(members.map((invoice) => previousBoardByInvoice.get(invoice.id) || null)).size > 1) {
+          showToast(`Le mandat ${id} regroupe des factures de bordereaux différents. Corrigez la répartition avant de continuer.`);
+          return;
+        }
+      }
+      const rebuiltMandates = [];
+      groups.forEach((members, id) => {
+        const boardIds = new Set(members.map((invoice) => previousBoardByInvoice.get(invoice.id) || null));
+        const bordereauId = boardIds.values().next().value || null;
+        rebuiltMandates.push({
+          id,
+          supplier: members.every((invoice) => invoice.supplier === members[0].supplier) ? members[0].supplier : "Fournisseurs multiples",
+          invoiceIds: members.map((invoice) => invoice.id),
+          ...mandateTotals(members),
+          status: bordereauId ? "Intégré à un bordereau" : "Créé",
+          bordereauId,
+        });
+        members.forEach((invoice) => { invoice.status = bordereauId ? "Intégrée à un bordereau" : "Intégrée à un mandat"; });
+      });
+      mandates.splice(0, mandates.length, ...frozenMandates, ...rebuiltMandates);
+      bordereaux.filter((bordereau) => !bordereau.pes).forEach((bordereau) => {
+        const boardMandates = rebuiltMandates.filter((mandate) => mandate.bordereauId === bordereau.id);
+        bordereau.mandateIds = boardMandates.map((mandate) => mandate.id);
+        bordereau.amount = boardMandates.reduce((sum, mandate) => sum + mandate.amount, 0);
+      });
+      editingMandateId = null;
+      renderHomeTables();
+      saveState();
+      if (editedBordereauId) {
+        activeBordereauId = editedBordereauId;
+        showToast(`Répartition du mandat enregistrée dans le bordereau ${editedBordereauId}.`);
+        navigate("summary");
+      } else {
+        showToast("Répartition enregistrée; les mandats sont créés.");
+        navigate("bordereaux");
+      }
+    }
+
+    function editMandate(id) {
+      const mandate = mandates.find((item) => item.id === id);
+      if (!mandate) return;
+      if (isBordereauFrozen(mandate.bordereauId)) {
+        showToast(`Le PES du bordereau ${mandate.bordereauId} a déjà été généré. Cette répartition ne peut plus être modifiée.`);
+        return;
+      }
+      editingMandateId = id;
+      navigate("mandates");
+      const row = Array.from(document.querySelectorAll("#mandate-rows tr")).find((item) => item.dataset.mandateId === id);
+      row?.scrollIntoView({ block: "nearest" });
+    }
+
+    function editBordereau(id) {
+      const bordereau = bordereaux.find((item) => item.id === id);
+      if (!bordereau) return;
+      if (bordereau.pes) {
+        showToast(`Le PES du bordereau ${id} a déjà été généré. Il ne peut plus être modifié.`);
+        return;
+      }
+      editingBordereauId = id;
+      activeBordereauId = id;
+      navigate("bordereaux");
+    }
+
+    function renderBordereauChoices() {
+      const body = document.getElementById("bordereau-rows");
+      body.replaceChildren();
+      const bordereau = bordereaux.find((item) => item.id === editingBordereauId);
+      document.getElementById("bordereaux-title").textContent = bordereau ? `Modifier le bordereau ${bordereau.id}` : "Créer un bordereau";
+      document.getElementById("bordereaux-intro").textContent = bordereau
+        ? "Modifiez les mandats inclus dans ce bordereau avant la génération du PES."
+        : "Sélectionnez les mandats à regrouper dans ce bordereau. Vous pourrez en créer d’autres avec les mandats restants.";
+      document.getElementById("create-bordereau").textContent = bordereau ? "Enregistrer les modifications" : "Créer le bordereau";
+      document.getElementById("cancel-board-edit").textContent = bordereau ? "Annuler la modification" : "← Accueil";
+      const eligible = mandates.filter((mandate) => !mandate.bordereauId || mandate.bordereauId === bordereau?.id);
+      document.getElementById("board-eligible-count").textContent = `${eligible.length} mandat${eligible.length === 1 ? "" : "s"}`;
+      if (eligible.length === 0) {
+        appendEmptyRow(body, 6, "Aucun mandat disponible. Créez d’abord un mandat.");
+      } else {
+        eligible.forEach((mandate) => {
+          const row = document.createElement("tr");
+          const checkboxCell = row.insertCell();
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.className = "board-choice";
+          checkbox.checked = bordereau ? bordereau.mandateIds.includes(mandate.id) : true;
+          checkbox.value = mandate.id;
+          checkbox.setAttribute("aria-label", `Inclure le mandat ${mandate.id}`);
+          checkbox.addEventListener("change", updateBordereauButton);
+          checkboxCell.append(checkbox);
+          appendCell(row, mandate.id);
+          appendCell(row, mandate.supplier);
+          appendCell(row, mandate.nature || "À confirmer");
+          appendCell(row, String(mandate.invoiceIds.length));
+          appendCell(row, money.format(mandate.amount)).className = "amount";
+          body.append(row);
+        });
+      }
+      updateBordereauButton();
+    }
+
+    function updateBordereauButton() {
+      const selectedIds = Array.from(document.querySelectorAll("#bordereau-rows .board-choice:checked"), (checkbox) => checkbox.value);
+      const selectedMandates = mandates.filter((mandate) => selectedIds.includes(mandate.id));
+      const checks = [];
+      if (selectedMandates.length === 0) checks.push({ level: "error", text: "Sélectionnez au moins un mandat." });
+      selectedMandates.forEach((mandate) => {
+        mandate.invoiceIds.forEach((invoiceId) => {
+          const invoice = invoices.find((item) => item.id === invoiceId);
+          if (invoice) getInvoiceStageIssues(invoice).forEach((issue) => checks.push({ ...issue, invoiceId }));
+        });
+        if (mandate.invoiceIds.length === 0) checks.push({ level: "error", text: `Le mandat ${mandate.id} ne contient aucune facture.` });
+      });
+      renderStageChecks("bordereau-stage-checks", checks, "Les mandats sélectionnés peuvent être regroupés.");
+      document.getElementById("create-bordereau").disabled = selectedMandates.length === 0 || checks.some((check) => check.level === "error");
+    }
+
+    function createBordereau() {
+      const mandateIds = Array.from(document.querySelectorAll("#bordereau-rows .board-choice:checked"), (checkbox) => checkbox.value);
+      if (mandateIds.length === 0) return;
+      const selectedMandates = mandates.filter((mandate) => mandateIds.includes(mandate.id));
+      const total = selectedMandates.reduce((sum, mandate) => sum + mandate.amount, 0);
+      const existing = bordereaux.find((item) => item.id === editingBordereauId);
+      const id = existing?.id || `B-${String(bordereauSequence + 1).padStart(3, "0")}`;
+      if (existing) {
+        mandates.filter((mandate) => mandate.bordereauId === id && !mandateIds.includes(mandate.id)).forEach((mandate) => {
+          mandate.bordereauId = null;
+          mandate.status = "Créé";
+          mandate.invoiceIds.forEach((invoiceId) => {
+            const invoice = invoices.find((item) => item.id === invoiceId);
+            if (invoice) invoice.status = "Intégrée à un mandat";
+          });
+        });
+        existing.mandateIds = mandateIds;
+        existing.amount = total;
+      } else {
+        bordereauSequence += 1;
+        const date = new Intl.DateTimeFormat("fr-FR").format(new Date());
+        bordereaux.push({ id, date, mandateIds, amount: total, status: "Créé" });
+      }
+      selectedMandates.forEach((mandate) => {
+        mandate.bordereauId = id;
+        mandate.status = "Intégré à un bordereau";
+        mandate.invoiceIds.forEach((invoiceId) => {
+          const invoice = invoices.find((item) => item.id === invoiceId);
+          if (invoice) invoice.status = "Intégrée à un bordereau";
+        });
+      });
+      activeBordereauId = id;
+      editingBordereauId = null;
+      renderHomeTables();
+      saveState();
+      navigate("summary");
+      showToast(existing ? `${id} modifié.` : `${id} créé avec ${mandateIds.length} mandat${mandateIds.length === 1 ? "" : "s"}.`);
+    }
+
+    document.getElementById("cancel-board-edit").addEventListener("click", () => {
+      editingBordereauId = null;
+      navigate("home");
+    });
+
+    const pesConfigKey = "asa-pes-helios-config-v1";
+    const pesFieldIds = { codique: "helios-codique", siret: "helios-siret", codCol: "helios-codcol", codBud: "helios-codbud", bordNumber: "helios-bord-number", mandateNumber: "helios-mandate-number" };
+    const pesDefaultValues = { codique: "044017", siret: "29440226800014" };
+    const pesNamespace = "http://www.minefi.gouv.fr/cp/helios/pes_v2/Rev0/aller";
+    const pad2 = (value) => String(value).padStart(2, "0");
+    const isoDate = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+    const toCents = (value) => Math.round(value * 100);
+    const centsText = (cents) => (cents / 100).toFixed(2);
+    const clean = (value, max) => String(value ?? "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
+
+    function postal(value, max) {
+      const text = String(value ?? "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase().replace(/[^A-Z0-9 .,'\/&-]/g, " ").replace(/\s+/g, " ").trim();
+      return text.slice(0, max).trim();
+    }
+
+    function splitName(text) {
+      const full = postal(text, 76);
+      if (full.length <= 38) return [full, ""];
+      const cut = full.lastIndexOf(" ", 38);
+      const index = cut > 0 ? cut : 38;
+      return [full.slice(0, index).trim(), full.slice(index).trim().slice(0, 38).trim()];
+    }
+
+    function isValidSiret(value) {
+      if (!/^\d{14}$/.test(value)) return false;
+      let sum = 0;
+      for (let index = 0; index < 14; index += 1) {
+        let digit = Number(value[index]);
+        if (index % 2 === 0) { digit *= 2; if (digit > 9) digit -= 9; }
+        sum += digit;
+      }
+      return sum % 10 === 0;
+    }
+
+    function isValidIban(value) {
+      if (!/^[A-Z]{2}\d{2}[A-Za-z0-9]{1,30}$/.test(value)) return false;
+      const rearranged = (value.slice(4) + value.slice(0, 4)).toUpperCase();
+      let remainder = 0;
+      for (const char of rearranged) {
+        const digits = char >= "A" ? String(char.charCodeAt(0) - 55) : char;
+        for (const digit of digits) remainder = (remainder * 10 + Number(digit)) % 97;
+      }
+      return remainder === 1;
+    }
+
+    function parseAddress(text) {
+      const lines = String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const match = lines.length ? lines[lines.length - 1].match(/^(\d{5})\s+(.+)$/) : null;
+      return match ? { cp: match[1], city: match[2], street: lines.slice(0, -1) } : null;
+    }
+
+    const knownNumbering = {
+      "2025": { bord: 7, mandate: 12, label: "B7 du 04/12/2025, mandats 11 à 12" },
+      "2026": { bord: 2, mandate: 7, label: "B2 du 12/09/2026, mandats 5 à 7" },
+    };
+
+    function numberingSuggestions(exercise) {
+      const known = knownNumbering[exercise];
+      return {
+        suite: known ? { bord: known.bord + 1, mandate: known.mandate + 1, text: `Suite du dernier bordereau connu de ${exercise} (${known.label}) : bordereau ${known.bord + 1}, mandat ${known.mandate + 1}` } : null,
+        debut: { bord: 1, mandate: 1, text: `Début d’exercice ${exercise} : bordereau 1, mandat 1` },
+      };
+    }
+
+    function renderNumberingPresets(preferred) {
+      const exercise = document.getElementById("exercise").value;
+      const suggestions = numberingSuggestions(exercise);
+      const select = document.getElementById("helios-numbering-preset");
+      select.replaceChildren();
+      const options = [["manuel", "Saisie manuelle"]];
+      if (suggestions.suite) options.push(["suite", suggestions.suite.text]);
+      options.push(["debut", suggestions.debut.text]);
+      options.forEach(([value, text]) => { const option = document.createElement("option"); option.value = value; option.textContent = text; select.append(option); });
+      const wanted = preferred || select.dataset.current || "";
+      select.value = options.some(([value]) => value === wanted) ? wanted : (suggestions.suite ? "suite" : "debut");
+      select.dataset.current = select.value;
+      document.getElementById("helios-numbering-hint").textContent = "Suggestions issues des bordereaux d’exemple ; vérifiez-les auprès du comptable avant le premier envoi.";
+      return select.value;
+    }
+
+    function applyNumberingPreset() {
+      const select = document.getElementById("helios-numbering-preset");
+      select.dataset.current = select.value;
+      const suggestion = numberingSuggestions(document.getElementById("exercise").value)[select.value];
+      if (suggestion) {
+        document.getElementById(pesFieldIds.bordNumber).value = String(suggestion.bord);
+        document.getElementById(pesFieldIds.mandateNumber).value = String(suggestion.mandate);
+      }
+    }
+
+    function loadPesConfig() {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(pesConfigKey) || "{}"); } catch { }
+      Object.entries(pesFieldIds).forEach(([key, id]) => {
+        const savedValue = typeof saved[key] === "string" ? saved[key] : "";
+        const defaultValue = pesDefaultValues[key];
+        document.getElementById(id).value = saved.defaultsApplied !== true && !savedValue.trim() && defaultValue ? defaultValue : savedValue;
+      });
+      const hasSavedNumbers = typeof saved.bordNumber === "string" && typeof saved.mandateNumber === "string";
+      const preset = renderNumberingPresets(typeof saved.preset === "string" ? saved.preset : (hasSavedNumbers ? "manuel" : ""));
+      if (!hasSavedNumbers && preset !== "manuel") applyNumberingPreset();
+      if (saved.defaultsApplied !== true) savePesConfig();
+    }
+
+    function readPesConfig() {
+      return Object.fromEntries(Object.entries(pesFieldIds).map(([key, id]) => [key, document.getElementById(id).value.replace(/\s/g, "").toUpperCase()]));
+    }
+
+    function savePesConfig() {
+      try { localStorage.setItem(pesConfigKey, JSON.stringify({ ...readPesConfig(), preset: document.getElementById("helios-numbering-preset").value, defaultsApplied: true })); } catch { }
+    }
+
+    function buildTiers(invoice, label, errors, warnings) {
+      const type = tiersTypes[invoice.tiersType] ? invoice.tiersType : "societe";
+      const kind = tiersTypes[type];
+      const tiers = { cat: kind.cat, natJur: kind.natJur, person: kind.person };
+      if (kind.person) {
+        if (!invoice.firstName || !invoice.lastName) errors.push(`${label} : prénom et nom de famille requis pour ${invoice.supplier}.`);
+        tiers.civilite = clean(invoice.civilite || "Mr", 10);
+        tiers.nom = postal(invoice.lastName, 38);
+        tiers.prenom = postal(invoice.firstName, 38);
+      } else {
+        [tiers.nom, tiers.complNom] = splitName(invoice.supplier);
+      }
+      if (!tiers.nom) errors.push(`${label} : nom du fournisseur illisible après mise aux normes postales.`);
+      if (invoice.supplierSiret) {
+        if (isValidSiret(invoice.supplierSiret)) { tiers.idTiers = invoice.supplierSiret; tiers.natIdTiers = "01"; }
+        else errors.push(`${label} : SIRET de ${invoice.supplier} invalide (14 chiffres, clé de contrôle).`);
+      } else if (!kind.person) {
+        warnings.push(`${label} : SIRET de ${invoice.supplier} absent; Hélios peut refuser ou signaler un tiers sans identifiant national.`);
+      }
+      const address = parseAddress(invoice.supplierAddress);
+      if (!address) {
+        errors.push(`${label} : adresse de ${invoice.supplier} incomplète (dernière ligne « code postal ville » attendue).`);
+      } else {
+        tiers.address = { adr2: postal(address.street[0] || address.city, 38), adr3: postal(address.street.slice(1).join(" "), 38), cp: address.cp, ville: postal(address.city, 38) };
+        if (address.street.length === 0) warnings.push(`${label} : aucune rue pour ${invoice.supplier}; la commune est utilisée comme adresse.`);
+      }
+      if (invoice.supplierIban) {
+        const bic = invoice.supplierBic;
+        if (!isValidIban(invoice.supplierIban)) errors.push(`${label} : IBAN de ${invoice.supplier} invalide.`);
+        else if (bic && !/^[A-Z]{6}[A-Z2-9][A-NP-Z0-9]([A-Z0-9]{3})?$/.test(bic)) errors.push(`${label} : BIC de ${invoice.supplier} invalide.`);
+        else tiers.bank = { iban: invoice.supplierIban, bic, holder: postal(kind.person ? `${invoice.lastName} ${invoice.firstName}` : invoice.supplier, 32) };
+      } else {
+        warnings.push(`${label} : IBAN de ${invoice.supplier} absent; le mode de règlement n’est pas transmis et Hélios utilisera les coordonnées déjà connues.`);
+      }
+      return tiers;
+    }
+
+    function pjFileName(name) {
+      const normalized = String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]/g, "_");
+      const dot = normalized.lastIndexOf(".");
+      if (dot < 1) return "";
+      const extension = normalized.slice(dot + 1);
+      return `${normalized.slice(0, dot).slice(0, 95 - extension.length)}.${extension}`;
+    }
+
+    function pjMime(file) {
+      const extension = file.name.split(".").pop().toLowerCase();
+      return { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" }[extension] || file.type || "application/octet-stream";
+    }
+
+    function buildPesPlan(bordereau, config, mandateList = mandates) {
+      const errors = [];
+      const warnings = [];
+      const dossierSettings = readDossierSettings();
+      const exercise = dossierSettings.exercise;
+      const assigned = bordereau.pes;
+      const idBord = assigned ? assigned.idBord : Number(config.bordNumber);
+      const firstMandate = assigned ? assigned.firstMandate : Number(config.mandateNumber);
+      const boardMandates = mandateList.filter((mandate) => bordereau.mandateIds.includes(mandate.id));
+      const now = new Date();
+      const stamp = `${String(now.getFullYear()).slice(2)}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+
+      if (!/^(02[AB]\d{3,4}|\d{6,7})$/.test(config.codique)) errors.push("Codique du poste comptable invalide : 6 ou 7 chiffres attendus.");
+      if (!isValidSiret(config.siret)) errors.push("SIRET de l’ASA invalide : 14 chiffres avec clé de contrôle attendus.");
+      if (!/^\d{3}$/.test(config.codCol)) errors.push("Code collectivité invalide : 3 chiffres attendus.");
+      if (!/^[0-9A-Z][0-9]$/.test(config.codBud)) errors.push("Code budget invalide : 2 caractères attendus, par exemple 00.");
+      if (!/^\d{4}$/.test(exercise)) errors.push("Exercice comptable invalide.");
+      if (!postal(dossierSettings.name, 32)) errors.push("Nom de la collectivité requis pour le flux PES V2.");
+      if (!postal(dossierSettings.address, 38)) errors.push("Adresse de la collectivité requise pour le flux PES V2.");
+      if (!Number.isInteger(idBord) || idBord < 1 || idBord > 9999999) errors.push("Numéro de bordereau invalide : entier de 1 à 9999999.");
+      if (!Number.isInteger(firstMandate) || firstMandate < 1 || firstMandate + boardMandates.length - 1 > 99999999) errors.push("Numéro de mandat invalide : entier supérieur à 0 sur 8 chiffres maximum.");
+      if (boardMandates.length === 0 || boardMandates.length > 99999) errors.push("Le bordereau doit contenir au moins un mandat.");
+
+      let withoutTaxDetail = false;
+      const pjs = [];
+      const mandatePlans = boardMandates.map((mandate, index) => {
+        const label = `Mandat ${mandate.id}`;
+        const number = firstMandate + index;
+        const members = mandate.invoiceIds.map((id) => invoices.find((invoice) => invoice.id === id)).filter(Boolean);
+        if (new Set(members.map(invoiceTiersIdentity)).size > 1) errors.push(`${label} : les factures regroupées n’ont pas les mêmes coordonnées de fournisseur.`);
+        const pjRefs = [];
+        const lines = members.map((invoice, lineIndex) => {
+          const lineLabel = `${label}, facture ${invoice.reference || invoice.id}`;
+          if (!/^\d{1,12}$/.test(invoice.nature)) errors.push(`${lineLabel} : imputation (compte M57) numérique requise, par exemple 615231.`);
+          const hasTax = invoice.amountHt !== null && invoice.vatAmount !== null;
+          if (!hasTax) withoutTaxDetail = true;
+          const ht = hasTax ? toCents(invoice.amountHt) : toCents(invoice.amount);
+          const tva = hasTax ? toCents(invoice.vatAmount) : 0;
+          if (ht + tva !== toCents(invoice.amount)) errors.push(`${lineLabel} : HT + TVA différent du TTC.`);
+          if (invoice.reference.length > 20) warnings.push(`${lineLabel} : référence tronquée à 20 caractères dans le champ Facture.`);
+          const tiers = buildTiers(invoice, lineLabel, errors, warnings);
+          const pjName = invoice.file ? pjFileName(invoice.file.name) : "";
+          if (!invoice.file || !pjName) errors.push(`${lineLabel} : fichier de facture manquant ou nom sans extension valide.`);
+          else if (invoice.file.size === 0) errors.push(`${lineLabel} : le fichier de facture est vide.`);
+          const pjId = `PJ${exercise}B${idBord}M${number}F${lineIndex + 1}T${stamp}`;
+          pjRefs.push({ id: pjId, name: pjName });
+          pjs.push({ id: pjId, name: pjName, mime: invoice.file ? pjMime(invoice.file) : "", file: invoice.file, description: clean(`Facture ${invoice.reference || ""} ${invoice.supplier}`, 250) });
+          return {
+            idLigne: lineIndex + 1,
+            nature: invoice.nature,
+            facture: clean(invoice.reference, 20),
+            libVir: clean(invoice.reference ? `FACTURE ${invoice.reference}` : "FACTURE", 70),
+            modRegl: tiers.bank ? "03" : "",
+            ht,
+            tva,
+            tiers,
+            pjId,
+          };
+        });
+        const purposes = Array.from(new Set(members.map((invoice) => invoice.purpose || (invoice.reference ? `Facture ${invoice.reference}` : "")).filter(Boolean)));
+        const obj = clean(`${members[0]?.supplier ?? ""} - ${purposes.join(" ; ")}`.replace(/ - $/, ""), 100);
+        const total = lines.reduce((sum, line) => sum + line.ht + line.tva, 0);
+        if (total !== toCents(mandate.amount)) errors.push(`${label} : total des lignes différent du montant du mandat.`);
+        return { number, obj, lines, pjRefs, source: mandate };
+      });
+      if (withoutTaxDetail) warnings.push("Factures sans détail HT/TVA : le TTC saisi est transmis comme montant HT, sans TVA.");
+
+      const totalHt = mandatePlans.reduce((sum, mandate) => sum + mandate.lines.reduce((lineSum, line) => lineSum + line.ht, 0), 0);
+      const totalTva = mandatePlans.reduce((sum, mandate) => sum + mandate.lines.reduce((lineSum, line) => lineSum + line.tva, 0), 0);
+      const fileName = `PES_ALLER_${config.codique}_${config.codCol}${config.codBud}_${isoDate(now).replaceAll("-", "")}_B${idBord}.xml`;
+      return { errors, warnings, config, dossierSettings, exercise, idBord, firstMandate, date: isoDate(now), mandatePlans, pjs, totalHt, totalTva, fileName };
+    }
+
+    const xmlEscape = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const xv = (tag, value) => ({ tag, attrs: { V: String(value) } });
+    const xg = (tag, children, attrs) => ({ tag, attrs, children: children.filter(Boolean) });
+
+    function serializeXml(node, depth = 0) {
+      const indent = "  ".repeat(depth);
+      const attrs = Object.entries(node.attrs || {}).map(([name, value]) => ` ${name}="${xmlEscape(value)}"`).join("");
+      if (node.text !== undefined) return `${indent}<${node.tag}${attrs}>${xmlEscape(node.text)}</${node.tag}>`;
+      if (!node.children || node.children.length === 0) return `${indent}<${node.tag}${attrs}/>`;
+      return `${indent}<${node.tag}${attrs}>\n${node.children.map((child) => serializeXml(child, depth + 1)).join("\n")}\n${indent}</${node.tag}>`;
+    }
+
+    function tiersNode(tiers) {
+      const info = [
+        tiers.idTiers && xv("IdTiers", tiers.idTiers),
+        tiers.natIdTiers && xv("NatIdTiers", tiers.natIdTiers),
+        xv("CatTiers", tiers.cat),
+        xv("NatJur", tiers.natJur),
+        tiers.civilite && xv("Civilite", tiers.civilite),
+        xv("Nom", tiers.nom),
+        tiers.complNom && xv("ComplNom", tiers.complNom),
+        tiers.prenom && xv("Prenom", tiers.prenom),
+      ];
+      const address = tiers.address && xg("Adresse", [
+        xv("TypAdr", "1"),
+        xv("Adr2", tiers.address.adr2),
+        tiers.address.adr3 && xv("Adr3", tiers.address.adr3),
+        xv("CP", tiers.address.cp),
+        xv("Ville", tiers.address.ville),
+        xv("CodRes", "0"),
+      ]);
+      const bank = tiers.bank && xg("CpteBancaire", [
+        tiers.bank.bic && xv("BIC", tiers.bank.bic),
+        xv("IBAN", tiers.bank.iban),
+        xv("TitCpte", tiers.bank.holder),
+      ]);
+      return xg("Tiers", [xg("InfoTiers", info), address, bank]);
+    }
+
+    function buildPesXml(plan, pjContents) {
+      const { config } = plan;
+      const pieces = plan.mandatePlans.map((mandate) => xg("Piece", [
+        xg("BlocPiece", [xg("InfoPce", [
+          xv("IdPce", mandate.number),
+          xv("TypPce", "01"),
+          xv("NatPce", "01"),
+          mandate.obj && xv("Obj", mandate.obj),
+          ...mandate.pjRefs.map((ref) => xg("PJRef", [xv("Support", "01"), xv("IdUnique", ref.id), xv("NomPJ", ref.name), xv("TypePJ", "003")])),
+        ])]),
+        ...mandate.lines.map((line) => xg("LigneDePiece", [
+          xg("BlocLignePiece", [xg("InfoLignePce", [
+            xv("IdLigne", line.idLigne),
+            xv("Nature", line.nature),
+            line.facture && xv("Facture", line.facture),
+            xv("LibVir1", line.libVir),
+            line.modRegl && xv("ModRegl", line.modRegl),
+            xv("TVAIntraCom", "0"),
+            xv("MtHT", centsText(line.ht)),
+            line.tva > 0 && xv("MtTVA", centsText(line.tva)),
+          ])]),
+          tiersNode(line.tiers),
+        ])),
+      ]));
+      const root = xg("n:PES_Aller", [
+        xg("Enveloppe", [
+          xg("Parametres", [xv("Version", "2"), xv("TypFic", "PESALR1"), xv("NomFic", plan.fileName)]),
+          xg("Emetteur", [xv("Sigle", postal(plan.dossierSettings.name, 32)), xv("Adresse", postal(plan.dossierSettings.address, 38))]),
+        ]),
+        xg("EnTetePES", [xv("DteStr", plan.date), xv("IdPost", config.codique), xv("IdColl", config.siret), xv("CodCol", config.codCol), xv("CodBud", config.codBud)]),
+        xg("PES_DepenseAller", [
+          xg("EnTeteDepense", [xv("IdVer", "2"), xv("InfoDematerialisee", "0")]),
+          xg("Bordereau", [
+            xg("BlocBordereau", [
+              xv("Exer", plan.exercise),
+              xv("IdBord", plan.idBord),
+              xv("DteBordEm", plan.date),
+              xv("TypBord", "01"),
+              xv("NbrPce", plan.mandatePlans.length),
+              xv("MtBordHT", centsText(plan.totalHt)),
+              plan.totalTva > 0 && xv("MtBordTVA", centsText(plan.totalTva)),
+            ]),
+            ...pieces,
+          ]),
+        ]),
+        xg("PES_PJ", [
+          xg("EnTetePES_PJ", [xv("IdVer", "1")]),
+          ...plan.pjs.map((pj) => xg("PJ", [
+            xg("Contenu", [{ tag: "Fichier", attrs: { MIMEType: pj.mime }, text: pjContents.get(pj.id) }]),
+            xv("IdUnique", pj.id),
+            xv("NomPJ", pj.name),
+            xv("TypePJ", "003"),
+            xv("Description", pj.description),
+          ])),
+        ]),
+      ], { "xmlns:n": pesNamespace });
+      return `<?xml version="1.0" encoding="UTF-8"?>\n${serializeXml(root)}\n`;
+    }
+
+    async function gzipBase64(file) {
+      const compressed = await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+      const bytes = new Uint8Array(compressed);
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      return btoa(binary);
+    }
+
+    async function validatePesOnServer(xml) {
+      try {
+        const response = await fetch("/api/valider", { method: "POST", headers: { "Content-Type": "application/xml" }, body: xml });
+        if (!response.ok) return null;
+        return await response.json();
+      } catch { return null; }
+    }
+
+    setInterval(() => { fetch("/api/ping", { method: "POST" }).catch(() => { }); }, 5000);
+
+    const latestBordereau = () => bordereaux.find((bordereau) => bordereau.id === activeBordereauId) || bordereaux[bordereaux.length - 1] || null;
+
+    async function generatePes() {
+      const bordereau = latestBordereau();
+      if (!bordereau) return;
+      const config = readPesConfig();
+      const plan = buildPesPlan(bordereau, config);
+      if (plan.errors.length > 0) { renderSummary(); showToast("Corrigez les contrôles signalés avant de générer le PES."); return; }
+      const button = document.getElementById("generate-pes");
+      button.disabled = true;
+      try {
+        const pjContents = new Map();
+        for (const pj of plan.pjs) pjContents.set(pj.id, await gzipBase64(pj.file));
+        const xml = buildPesXml(plan, pjContents);
+        const validation = await validatePesOnServer(xml);
+        if (validation && !validation.ok) {
+          document.getElementById("pes-export-status").textContent = `Fichier non généré, contrôle PES en échec : ${validation.errors.join(" | ")}`;
+          renderSummary();
+          return;
+        }
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([xml], { type: "application/xml;charset=utf-8" }));
+        link.download = plan.fileName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        if (!bordereau.pes) {
+          bordereau.pes = { idBord: plan.idBord, firstMandate: plan.firstMandate };
+          document.getElementById(pesFieldIds.bordNumber).value = String(plan.idBord + 1);
+          document.getElementById(pesFieldIds.mandateNumber).value = String(plan.firstMandate + plan.mandatePlans.length);
+          const presetSelect = document.getElementById("helios-numbering-preset");
+          presetSelect.value = "manuel";
+          presetSelect.dataset.current = "manuel";
+          savePesConfig();
+        }
+        bordereau.status = "PES généré";
+        renderHomeTables();
+        renderSummary();
+        saveState();
+        const last = plan.firstMandate + plan.mandatePlans.length - 1;
+        document.getElementById("pes-export-status").textContent = `${plan.fileName} généré : bordereau n° ${plan.idBord}, mandat${plan.mandatePlans.length > 1 ? `s n° ${plan.firstMandate} à ${last}` : ` n° ${plan.firstMandate}`}, ${plan.pjs.length} pièce${plan.pjs.length > 1 ? "s" : ""} jointe${plan.pjs.length > 1 ? "s" : ""}. ${validation ? "Schéma PES V2 5.30 et cohérence validés." : "Contrôle au schéma non effectué (lancez OSCAR.exe)."} Les contrôles propres à Hélios restent à confirmer.`;
+        showToast("Fichier PES V2 généré.");
+      } catch (failure) {
+        document.getElementById("pes-export-status").textContent = `Échec de la génération : ${failure.message}`;
+        renderSummary();
+      }
+    }
+
+    // Génération de test : aucun numéro n'est consommé et aucun statut n'est modifié.
+    function testMandateList(scope) {
+      if (scope === "bordereaux") {
+        const ids = Array.from(document.querySelectorAll("#bordereau-rows .board-choice:checked"), (checkbox) => checkbox.value);
+        return mandates.filter((mandate) => ids.includes(mandate.id));
+      }
+      const groups = new Map();
+      invoices.forEach((invoice) => {
+        const key = scope === "mandates" ? invoice.mandateId : invoice.id;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(invoice);
+      });
+      return Array.from(groups, ([id, members]) => ({ id: String(id), supplier: members[0].supplier, invoiceIds: members.map((invoice) => invoice.id), ...mandateTotals(members) }));
+    }
+
+    async function testPes(scope) {
+      const list = testMandateList(scope);
+      if (list.length === 0) { showToast("Aucun élément à tester sur cet écran."); return; }
+      const config = readPesConfig();
+      if (!/^\d+$/.test(config.bordNumber)) config.bordNumber = "1";
+      if (!/^\d+$/.test(config.mandateNumber)) config.mandateNumber = "1";
+      const plan = buildPesPlan({ id: "TEST", mandateIds: list.map((mandate) => mandate.id) }, config, list);
+      if (plan.errors.length > 0) { showToast(`Test PES impossible : ${plan.errors[0]}${plan.errors.length > 1 ? ` (+${plan.errors.length - 1} autre(s))` : ""}`); return; }
+      const buttons = document.querySelectorAll(".test-pes");
+      buttons.forEach((button) => { button.disabled = true; });
+      try {
+        const pjContents = new Map();
+        for (const pj of plan.pjs) pjContents.set(pj.id, await gzipBase64(pj.file));
+        plan.fileName = `TEST_${plan.fileName}`;
+        const xml = buildPesXml(plan, pjContents);
+        const validation = await validatePesOnServer(xml);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([xml], { type: "application/xml;charset=utf-8" }));
+        link.download = plan.fileName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        if (validation && !validation.ok) showToast(`PES de test généré, mais en échec au contrôle : ${validation.errors.slice(0, 2).join(" | ")}`);
+        else showToast(validation ? "PES de test généré et validé au schéma." : "PES de test généré (contrôle au schéma non effectué : lancez OSCAR.exe).");
+      } catch (failure) {
+        showToast(`Échec du test PES : ${failure.message}`);
+      } finally {
+        buttons.forEach((button) => { button.disabled = false; });
+      }
+    }
+
+    document.querySelectorAll(".test-pes").forEach((button) => button.addEventListener("click", () => testPes(button.dataset.scope)));
+
+    function renderSummary() {
+      const bordereau = latestBordereau();
+      const tbody = document.getElementById("summary-mandate-rows");
+      const checks = document.getElementById("summary-checks");
+      tbody.replaceChildren();
+      checks.replaceChildren();
+      if (!bordereau) {
+        document.getElementById("summary-board-id").textContent = "—";
+        document.getElementById("summary-subtitle").textContent = "Aucun bordereau n’a été créé.";
+        document.getElementById("summary-check-result").textContent = "Aucun contrôle";
+        appendEmptyRow(tbody, 5, "Aucun contenu");
+        return;
+      }
+
+      const boardMandates = mandates.filter((mandate) => bordereau.mandateIds.includes(mandate.id));
+      const boardInvoices = boardMandates.flatMap((mandate) => mandate.invoiceIds.map((id) => invoices.find((invoice) => invoice.id === id)).filter(Boolean));
+      const uniqueInvoiceIds = new Set(boardInvoices.map((invoice) => invoice.id));
+      const invoiceTotal = boardInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
+      const mandateTotal = boardMandates.reduce((sum, mandate) => sum + mandate.amount, 0);
+      const duplicateMandates = new Set(bordereau.mandateIds).size !== bordereau.mandateIds.length;
+      const missingInvoices = boardMandates.some((mandate) => mandate.invoiceIds.some((id) => !invoices.some((invoice) => invoice.id === id)));
+      const totalsMatch = Math.round(invoiceTotal * 100) === Math.round(mandateTotal * 100)
+        && Math.round(mandateTotal * 100) === Math.round(bordereau.amount * 100);
+      const attachmentsPresent = boardInvoices.every((invoice) => Boolean(invoice.file));
+      const plan = buildPesPlan(bordereau, readPesConfig());
+      const pesNumbers = new Map(plan.mandatePlans.map((mandate) => [mandate.source.id, mandate.number]));
+      const results = [
+        { ok: !duplicateMandates, text: `${bordereau.mandateIds.length} mandat(s) référencé(s) une seule fois dans le bordereau.` },
+        { ok: !missingInvoices && uniqueInvoiceIds.size === boardInvoices.length, text: `${boardInvoices.length} facture(s) rattachée(s) sans doublon à ${boardMandates.length} mandat(s).` },
+        { ok: totalsMatch, text: `Totaux rapprochés : factures ${money.format(invoiceTotal)}, mandats ${money.format(mandateTotal)}, bordereau ${money.format(bordereau.amount)}.` },
+        { ok: attachmentsPresent, text: attachmentsPresent ? "Toutes les factures du bordereau ont leur fichier joint." : "Au moins une facture du bordereau n’a pas de fichier joint." },
+        ...plan.errors.map((text) => ({ ok: false, text })),
+        ...plan.warnings.map((text) => ({ ok: true, warn: true, text })),
+      ];
+
+      document.getElementById("summary-board-id").textContent = bordereau.id;
+      document.getElementById("summary-invoice-count").textContent = String(boardInvoices.length);
+      document.getElementById("summary-mandate-count").textContent = String(boardMandates.length);
+      document.getElementById("summary-total").textContent = money.format(bordereau.amount);
+      document.getElementById("summary-date").textContent = bordereau.date;
+      document.getElementById("summary-subtitle").textContent = `${boardInvoices.length} facture(s) · ${boardMandates.length} mandat(s) · 1 bordereau`;
+
+      boardMandates.forEach((mandate) => {
+        const row = document.createElement("tr");
+        appendCell(row, pesNumbers.has(mandate.id) ? `${mandate.id} (n° ${pesNumbers.get(mandate.id)})` : mandate.id);
+        appendCell(row, mandate.supplier);
+        appendCell(row, mandate.nature || "À confirmer");
+        appendCell(row, mandate.invoiceIds.map((id) => invoices.find((invoice) => invoice.id === id)?.reference ?? id).join(", "));
+        appendCell(row, money.format(mandate.amount)).className = "amount";
+        tbody.append(row);
+      });
+
+      results.forEach((result) => {
+        const item = document.createElement("li");
+        item.className = `check-item${result.ok ? "" : " failed"}${result.warn ? " warn" : ""}`;
+        const icon = document.createElement("span");
+        icon.className = "check-icon";
+        icon.textContent = result.warn ? "i" : result.ok ? "✓" : "!";
+        const text = document.createElement("span");
+        text.textContent = result.text;
+        item.append(icon, text);
+        checks.append(item);
+      });
+      const allValid = results.every((result) => result.ok);
+      document.getElementById("summary-check-result").textContent = allValid ? "Cohérent" : "À corriger";
+      document.getElementById("summary-check-result").style.color = allValid ? "var(--forest)" : "#a53d33";
+      const generateButton = document.getElementById("generate-pes");
+      generateButton.disabled = !allValid;
+      generateButton.title = allValid ? "Générer le fichier PES V2 à déposer" : "Corrigez d’abord les contrôles signalés";
+    }
+
+    function downloadCoherenceReport() {
+      const bordereau = latestBordereau();
+      if (!bordereau) return;
+      const plan = buildPesPlan(bordereau, readPesConfig());
+      const lines = [
+        "Rapport de cohérence du bordereau PES V2",
+        `Bordereau : ${bordereau.id}${bordereau.pes ? ` (n° ${bordereau.pes.idBord})` : ""}`,
+        `Date : ${bordereau.date}`,
+        `Mandats : ${bordereau.mandateIds.join(", ")}`,
+        `Montant : ${money.format(bordereau.amount)}`,
+        "",
+        "Contrôles exécutés : rattachement des factures, unicité des références et rapprochement des montants, identifiants Hélios, tiers et imputations.",
+        ...plan.errors.map((text) => `ERREUR : ${text}`),
+        ...plan.warnings.map((text) => `AVERTISSEMENT : ${text}`),
+        "",
+        "Ce rapport ne remplace ni la validation XSD PES 5.30, ni les contrôles métier du Guichet XML/Hélios.",
+      ];
+      const blob = new Blob([lines.join("\r\n")], { type: "text/plain;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${bordereau.id}_rapport-coherence.txt`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    loadPesConfig();
+    Object.values(pesFieldIds).forEach((id) => document.getElementById(id).addEventListener("input", () => { savePesConfig(); renderSummary(); }));
+    ["entity-name", "entity-address"].forEach((id) => document.getElementById(id).addEventListener("input", updateDossierPresentation));
+    Object.values(dossierFieldIds).filter((id) => id !== dossierFieldIds.exercise).forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => {
+        updateDossierPresentation();
+        saveState();
+        renderSummary();
+      });
+    });
+    [pesFieldIds.bordNumber, pesFieldIds.mandateNumber].forEach((id) => document.getElementById(id).addEventListener("input", () => {
+      const select = document.getElementById("helios-numbering-preset");
+      select.value = "manuel";
+      select.dataset.current = "manuel";
+      savePesConfig();
+    }));
+    document.getElementById("helios-numbering-preset").addEventListener("change", () => { applyNumberingPreset(); savePesConfig(); renderSummary(); });
+    document.getElementById("exercise").addEventListener("change", () => {
+      const current = renderNumberingPresets(document.getElementById("helios-numbering-preset").dataset.current);
+      if (current !== "manuel") applyNumberingPreset();
+      savePesConfig();
+      saveState();
+      renderSummary();
+    });
+    document.getElementById("generate-pes").addEventListener("click", generatePes);
+
+    function commitChanges(message) {
+      renderInvoices();
+      renderHomeTables();
+      renderMandates();
+      renderBordereauChoices();
+      renderSummary();
+      saveState();
+      showToast(message);
+    }
+
+    function deleteInvoice(id) {
+      const invoice = invoices.find((item) => item.id === id);
+      if (!invoice) return;
+      const mandate = mandates.find((item) => item.invoiceIds.includes(id));
+      if (mandate?.bordereauId) {
+        showToast(`Cette facture est dans le mandat ${mandate.id}, intégré au bordereau ${mandate.bordereauId} : supprimez d’abord le bordereau.`);
+        return;
+      }
+      if (!confirm(`Supprimer la facture ${invoice.reference || invoice.id} de ${invoice.supplier} (${money.format(invoice.amount)}) ?`)) return;
+      invoices.splice(invoices.indexOf(invoice), 1);
+      if (mandate) {
+        mandate.invoiceIds = mandate.invoiceIds.filter((invoiceId) => invoiceId !== id);
+        if (mandate.invoiceIds.length === 0) mandates.splice(mandates.indexOf(mandate), 1);
+        else Object.assign(mandate, mandateTotals(mandate.invoiceIds.map((invoiceId) => invoices.find((item) => item.id === invoiceId))));
+      }
+      commitChanges("Facture supprimée.");
+    }
+
+    function deleteMandate(id) {
+      const mandate = mandates.find((item) => item.id === id);
+      if (!mandate) return;
+      if (mandate.bordereauId) {
+        showToast(`Le mandat ${id} est intégré au bordereau ${mandate.bordereauId} : supprimez d’abord le bordereau.`);
+        return;
+      }
+      if (!confirm(`Supprimer le mandat ${id} (${mandate.supplier}, ${money.format(mandate.amount)}) ? Ses factures sont conservées et pourront être regroupées de nouveau.`)) return;
+      mandates.splice(mandates.indexOf(mandate), 1);
+      invoices.filter((invoice) => mandate.invoiceIds.includes(invoice.id)).forEach((invoice) => {
+        invoice.status = "Créée";
+        invoice.mandateId = invoice.defaultMandateId;
+      });
+      commitChanges("Mandat supprimé; ses factures sont de nouveau disponibles.");
+    }
+
+    function deleteBordereau(id) {
+      const bordereau = bordereaux.find((item) => item.id === id);
+      if (!bordereau) return;
+      const warning = bordereau.pes
+        ? `Le PES du bordereau ${id} a déjà été généré (bordereau Hélios n° ${bordereau.pes.idBord}). Les numéros Hélios ne seront pas remis en arrière : ajustez-les si besoin. Supprimer quand même ?`
+        : `Supprimer le bordereau ${id} ? Ses mandats redeviennent disponibles pour un autre bordereau.`;
+      if (!confirm(warning)) return;
+      bordereaux.splice(bordereaux.indexOf(bordereau), 1);
+      if (activeBordereauId === id) activeBordereauId = null;
+      if (editingBordereauId === id) editingBordereauId = null;
+      mandates.filter((mandate) => mandate.bordereauId === id).forEach((mandate) => {
+        mandate.bordereauId = null;
+        mandate.status = "Créé";
+        invoices.filter((invoice) => mandate.invoiceIds.includes(invoice.id)).forEach((invoice) => { invoice.status = "Intégrée à un mandat"; });
+      });
+      commitChanges("Bordereau supprimé; ses mandats sont de nouveau disponibles.");
+    }
+
+    // Les données sont conservées dans IndexedDB (profil du navigateur situé dans OSCAR_donnees) ; les pièces jointes y sont stockées à part.
+    const stateKey = "principal";
+    const storedFileIds = new Set();
+    let stateReady = false;
+    let saveChain = Promise.resolve();
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("oscar-v1", 1);
+        request.onupgradeneeded = () => { request.result.createObjectStore("etat"); request.result.createObjectStore("fichiers"); };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function withStore(storeName, mode, action) {
+      const database = await openDatabase();
+      try {
+        return await new Promise((resolve, reject) => {
+          const transaction = database.transaction(storeName, mode);
+          const request = action(transaction.objectStore(storeName));
+          transaction.oncomplete = () => resolve(request?.result);
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error);
+        });
+      } finally {
+        database.close();
+      }
+    }
+
+    function saveState() {
+      if (!stateReady) return;
+      saveChain = saveChain.then(async () => {
+        const liveIds = new Set(invoices.map((invoice) => invoice.id));
+        const added = invoices.filter((invoice) => invoice.file && (!storedFileIds.has(invoice.id) || replacedFileIds.has(invoice.id)));
+        const removed = Array.from(storedFileIds).filter((id) => !liveIds.has(id));
+        const snapshot = {
+          version: 1,
+          exercise: document.getElementById("exercise").value,
+          dossierSettings: readDossierSettings(),
+          invoiceSequence,
+          bordereauSequence,
+          invoices: invoices.map(({ file, ...data }) => data),
+          mandates: structuredClone(mandates),
+          bordereaux: structuredClone(bordereaux),
+        };
+        await withStore("fichiers", "readwrite", (store) => {
+          added.forEach((invoice) => store.put({ blob: invoice.file, name: invoice.file.name, type: invoice.file.type }, invoice.id));
+          removed.forEach((id) => store.delete(id));
+        });
+        added.forEach((invoice) => {
+          storedFileIds.add(invoice.id);
+          if (invoices.find((item) => item.id === invoice.id)?.file === invoice.file) replacedFileIds.delete(invoice.id);
+        });
+        removed.forEach((id) => storedFileIds.delete(id));
+        await withStore("etat", "readwrite", (store) => store.put(snapshot, stateKey));
+      }).catch(() => showToast("Sauvegarde automatique impossible : vos saisies seront perdues à la fermeture."));
+    }
+
+    async function restoreState() {
+      try {
+        const saved = await withStore("etat", "readonly", (store) => store.get(stateKey));
+        if (saved?.version === 1) {
+          for (const data of saved.invoices) {
+            const stored = await withStore("fichiers", "readonly", (store) => store.get(data.id));
+            if (stored) storedFileIds.add(data.id);
+            invoices.push({ ...data, file: stored ? new File([stored.blob], stored.name, { type: stored.type }) : null });
+          }
+          mandates.push(...saved.mandates);
+          bordereaux.push(...saved.bordereaux);
+          invoiceSequence = saved.invoiceSequence;
+          bordereauSequence = saved.bordereauSequence;
+          applyDossierSettings(saved.dossierSettings);
+          const savedExercise = typeof saved.dossierSettings?.exercise === "string" ? saved.dossierSettings.exercise : saved.exercise;
+          if (typeof savedExercise === "string" && savedExercise) {
+            document.getElementById("exercise").value = savedExercise;
+            document.getElementById("exercise").dispatchEvent(new Event("change"));
+          }
+        }
+        stateReady = true;
+      } catch {
+        showToast("Les données enregistrées n’ont pas pu être relues : cette session ne sera pas sauvegardée.");
+      }
+      updateDossierPresentation();
+      renderInvoices();
+      renderHomeTables();
+      renderSummary();
+    }
+
+    restoreState();
+
+    let toastTimer;
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add("hidden"), 2600);
+    }
+
+    document.getElementById("next-mandat").addEventListener("click", () => navigate("mandates"));
+    document.getElementById("confirm-mandates").addEventListener("click", confirmMandateDistribution);
+    document.getElementById("create-bordereau").addEventListener("click", createBordereau);
+    document.getElementById("download-coherence-report").addEventListener("click", downloadCoherenceReport);
+    renderHomeTables();
+
+  </script>
+  <script src="cfu-schema.js"></script>
+  <script src="cfu.js"></script>
+</body>
+</html>

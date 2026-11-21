@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xenc="http://www.w3.org/2001/04/xmlenc#" xmlns:xad="http://uri.etsi.org/01903/v1.1.1#" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="http://www.minefi.gouv.fr/cp/demat/docbudgetaire" targetNamespace="http://www.minefi.gouv.fr/cp/demat/docbudgetaire" elementFormDefault="qualified" xmlns:z="odm:enrichissement">
+	<xs:import namespace="http://www.w3.org/2000/09/xmldsig#" schemaLocation="Class_Signature.xsd"/>
+	<xs:include schemaLocation="Class_Budget.xsd"/>
+	<xs:include schemaLocation="Class_LigneBudget.xsd"/>
+	<xs:include schemaLocation="Class_PJReference.xsd"/>
+	<xs:include schemaLocation="CommunBudget.xsd"/>
+	<xs:include schemaLocation="Simple_Type.xsd"/>
+	<xs:include schemaLocation="Class_Scellement.xsd"/>
+	<xs:complexType name="TDocumentBudgetaire">
+		<xs:sequence>
+			<xs:element name="VersionSchema" type="Base_Version">
+				<xs:annotation>
+					<xs:documentation>Version du schéma à laquelle le document se conforme. Les schémas sont publiés sur http://www.xemelios.org/doc-budg</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="BlocEditeur" type="TBlocEditeur" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Bloc réservé à l'éditeur. Peut contenir tout type d'information, du simple texte comme des informations structurées.</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="VersionOutil" type="TVersionOutil" minOccurs="0" maxOccurs="unbounded">
+				<xs:annotation>
+					<xs:documentation>Permet d'identifier la version des différents outils qui ont permis la première visualisation du document. Ces informations ne sont pas à remplir par les éditeurs, mais servent aux outils de rematérialisation.</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="Scellement" type="TScellement" minOccurs="0" maxOccurs="1">
+				<xs:annotation>
+					<xs:documentation>Elément technique permettant d'indiquer qu'un flux a été scellé (le scellement n'est pas une signature) à l'usage de DSC</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="EnTeteDocBudgetaire" type="TEnTeteDocBudgetaire">
+				<xs:annotation>
+					<xs:documentation>Entête du document décrivant le poste comptable et la collectivité</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="Budget" type="TBudget"/>
+			<xs:group ref="ds:PESSignatureGroup" minOccurs="0"/>
+		</xs:sequence>
+	</xs:complexType>
+	<xs:complexType name="TEnTeteDocBudgetaire">
+		<xs:sequence>
+			<xs:element name="DteStr" type="Base_Date">
+				<xs:annotation>
+					<xs:documentation>Date d'émission de la structure</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="LibellePoste" type="Base_Texte100">
+				<xs:annotation>
+					<xs:documentation>Libellé du poste comptable</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="IdPost" type="Base_Texte7">
+				<xs:annotation>
+					<xs:documentation>Identification permanente du poste comptable (numéro codique).</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="LibelleColl" type="Base_Texte100">
+				<xs:annotation>
+					<xs:documentation>Libellé de la collectivité</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="IdColl" type="Base_Siret-Siren" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Identification numérique permanente du budget collectivité / Identifiant national SIRET (identifiant obligatoire à 14 chiffres)</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="FinJur" type="Base_Num20" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Finess juridique (obligatoire pour la M22 et la M21 (dans le futur), non renseigné sinon)</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="NatCEPL" type="Base_Texte100">
+				<xs:annotation>
+					<xs:documentation>Nature juridique de la CEPL</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="Departement" type="Base_Texte3" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Le numéro du département sur 3 caractères, quand applicable</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			
+			<xs:element name="CategColloc" type="TCategColloc" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Catégorie d'entité</z:libelle>
+						<z:description><![CDATA[<html>
+								Sélectionner la catégorie d'entité :</br>
+								<b>Commune :</b> communes</br>
+								<b>Région :</b> régions et collectivités territoriales uniques</br>
+								<b>Département :</b> départements </br>
+								<b>GFP :</b> Groupements à Fiscalité Propre, établissements publics territoriaux, métropole de Lyon</br>
+								<b>AutresGroupements :</b> Autres groupements (dont syndicats)</br>
+								<b>EPCA :</b> Établissements publics à caractère administratif</br>
+								</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:element name="TypeEtab" type="TTypeEtab" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>
+						<z:libelle>Type d'établissement</z:libelle>
+						<z:description><![CDATA[<html>
+								Sélectionner le type d'établissement selon la catégorie renseignée :</br>
+								<b><u>Pour les communes :</u></b></br>
+								<b>C-500</b> - Commune de moins de 500 habitants</br>
+								<b>C-3500</b> - Commune de 500 à 3500 habitants</br>
+								<b>C-10000</b> - Commune de 3 500 à 10 000 habitants</br>
+								<b>C-100000</b> - Commune de 10 000 à 100 000 habitants</br>
+								<b>C-100000+</b> - Commune de plus de 100 000 habitants</br>
+								<b><u>Pour les régions :</u></b></br>
+								<b>R</b> - Région</br>
+								<b>CTU</b> - Collectivité territoriale unique</br>
+								<b><u>Pour les départements :</u></b></br>
+								<b>D</b> - Département</br>
+								<b><u>Pour les groupements à fiscalité propre :</u></b></br>
+								<b>CU</b> - Communauté urbaine</br>
+								<b>CA</b> - Communauté d'Agglomérations</br>
+								<b>CC</b> - Communauté de Communes</br>
+								<b>MET</b> - Métropoles</br>
+								<b><u>Pour les autres groupements :</u></b></br>
+								<b>SIVU</b> - Syndicat à Vocation Unique</br>
+								<b>SIVOM</b> - Syndicat à Vocation Multiple</br>
+								<b><u>Pour les établissements publics à caractère administratif :</u></b></br>
+								<b>CCAS-CIAS</b> - Centre communaux et intercommunaux d'action sanitaire et sociale</br>
+								<b>CDE</b> - Caisse des écoles</br>
+								<b>RP</b> - Régie personnalisé</br>
+								<b>SDIS</b> - Service Départemental d’Incendie et de Secours</br>
+								<b>CDGFPT</b> - Centre Départemental de Gestion de la Fonction Publique Territoriale</br>
+								<b>CNFPT</b> - Centre National de la Fonction Publique Territoriale</br>
+								<b>ASA</b> - Association Syndicale Autorisée</br>
+								<b>AFU</b> - Association Foncière Urbaine</br>
+								<b>AFR </b>- Association Foncière Rurale</br>
+								<b>EPA</b> - Etablissement public administratif</br>
+								<b>PPP</b> - Préfecture de police de Paris</br>
+								<b>SC</b> - Section de commune</br>
+								<b>EPFL</b> - Etablissement public foncier local</br>
+								<b>GIP</b> - Groupement d'intérêt public</br>
+								</html>]]></z:description>
+					</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			
+		</xs:sequence>
+	</xs:complexType>
+	<xs:complexType name="TBlocEditeur" mixed="true">
+		<xs:sequence>
+			<xs:element name="CodeEditeur" type="Base_Texte100" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Le code Editeur</xs:documentation>
+				</xs:annotation>
+			</xs:element>
+			<xs:any namespace="##other" minOccurs="0"  maxOccurs="unbounded" processContents="skip">
+				<xs:annotation>
+					<xs:documentation>N'importe quel élément d'un namespace autre que http://www.minefi.gouv.fr/cp/demat/docbudgetaire</xs:documentation>
+				</xs:annotation>
+			</xs:any>
+		</xs:sequence>
+		<xs:anyAttribute namespace="http://www.w3.org/XML/1998/namespace" processContents="skip"/>
+	</xs:complexType>
+	<xs:complexType name="TVersionOutil">
+		<xs:attribute name="outil" type="V_Texte30" use="required">
+			<xs:annotation>
+				<xs:documentation>L'identifiant de l'outil</xs:documentation>
+			</xs:annotation>
+		</xs:attribute>
+		<xs:attribute name="version" type="V_Version" use="required">
+			<xs:annotation>
+				<xs:documentation>Version de l'outil</xs:documentation>
+			</xs:annotation>
+		</xs:attribute>
+	</xs:complexType>
+</xs:schema>

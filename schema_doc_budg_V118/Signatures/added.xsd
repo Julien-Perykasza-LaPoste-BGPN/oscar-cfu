@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" 
+		   elementFormDefault="qualified" 
+		   targetNamespace="http://projets.admisource.gouv.fr/xemelios/namespaces#added" 
+		   xmlns:added="http://projets.admisource.gouv.fr/xemelios/namespaces#added">
+    
+  <xs:attribute name="LastPageEtat" type="xs:integer"/>
+  <xs:attribute name="NextEtat" type="xs:NCName"/>
+  <xs:attribute name="isLastPage" type="xs:integer"/>
+  <xs:attribute name="PreviousEtat" type="xs:string"/>
+  
+</xs:schema>

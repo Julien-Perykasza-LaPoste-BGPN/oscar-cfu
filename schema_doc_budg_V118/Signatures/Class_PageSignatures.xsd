@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xad="http://uri.etsi.org/01903/v1.1.1#" xmlns:added="http://projets.admisource.gouv.fr/xemelios/namespaces#added" xmlns="http://www.minefi.gouv.fr/cp/demat/doccfu" targetNamespace="http://www.minefi.gouv.fr/cp/demat/doccfu" elementFormDefault="qualified">
+	<xs:include schemaLocation="./Class_EnteteSignatures.xsd"/>
+	<xs:include schemaLocation="./Class_LigneSignatures.xsd"/>
+	<xs:import namespace="http://projets.admisource.gouv.fr/xemelios/namespaces#added" schemaLocation="./added.xsd"/>
+	<xs:import namespace="http://www.w3.org/2000/09/xmldsig#" schemaLocation="./Class_Signature.xsd"/>
+	<xs:complexType name="TPageSignatures">
+		<xs:sequence>
+			<xs:element name="EnteteSignatures" type="T_EnteteSignatures" minOccurs="0"/>
+			<xs:element name="LigneSignatures" type="T_LigneSignatures" minOccurs="0"/>
+			<xs:group ref="ds:PESSignatureGroup" minOccurs="0" maxOccurs="unbounded">
+				<xs:annotation>
+					<xs:documentation>Possibilité d'avoir plusieurs groupes de signature : 1 par intervenant</xs:documentation>
+				</xs:annotation>
+			</xs:group>
+		</xs:sequence>
+		<xs:attribute name="CodeEdition" type="xs:string"/>
+		<xs:attribute name="Modele" type="xs:integer"/>
+		<xs:attribute ref="added:LastPageEtat" use="optional"/>
+		<xs:attribute ref="added:isLastPage" use="optional"/>
+		<xs:attribute ref="added:NextEtat" use="optional"/>
+		<xs:attribute ref="added:PreviousEtat" use="optional"/>
+		<xs:attribute name="serial" use="optional"/>
+		<xs:attribute name="FlagGed" type="xs:string" use="optional"/>
+	</xs:complexType>
+</xs:schema>

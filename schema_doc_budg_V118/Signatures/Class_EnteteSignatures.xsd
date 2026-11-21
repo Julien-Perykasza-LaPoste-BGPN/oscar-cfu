@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" 
+           xmlns:ds="http://www.w3.org/2000/09/xmldsig#" 
+		    xmlns="http://www.minefi.gouv.fr/cp/demat/doccfu"
+           targetNamespace="http://www.minefi.gouv.fr/cp/demat/doccfu" 
+           elementFormDefault="qualified">
+      
+    <xs:complexType name="T_EnteteSignatures">        
+        <xs:attribute name="LibelleBudget" use="optional" type="xs:string"/>
+        <xs:attribute name="Exercice" use="optional" type="xs:string"/>
+        <xs:attribute name="TitreEdition" use="optional" type="xs:string"/>
+        <xs:attribute name="DateArrete" use="optional" type="xs:string"/>
+        <xs:attribute name="LibelleCodique" use="optional" type="xs:string"/>
+        <xs:attribute name="LibelleCollectivite" use="optional" type="xs:string"/> 
+        <xs:attribute name="NumeroEtat" use="optional" type="xs:string"/>
+        <xs:attribute name="DateEdition" use="optional" type="xs:string"/> 
+        <xs:attribute name="CodeBudget" use="optional" type="xs:string"/> 
+        <xs:attribute name="Codique" use="optional" type="xs:string"/>
+    </xs:complexType>
+</xs:schema>

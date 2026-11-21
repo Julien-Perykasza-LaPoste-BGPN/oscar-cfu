@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CompteFinancierUnique xmlns="http://www.minefi.gouv.fr/cp/demat/doccfu" xmlns:dc="http://www.minefi.gouv.fr/cp/demat/doccomptable" xmlns:db="http://www.minefi.gouv.fr/cp/demat/docbudgetaire"><DocumentComptable xmlns="http://www.minefi.gouv.fr/cp/demat/doccomptable"/><DocumentBudgetaire xmlns="http://www.minefi.gouv.fr/cp/demat/docbudgetaire"/><Signatures><PageSignatures/></Signatures></CompteFinancierUnique>

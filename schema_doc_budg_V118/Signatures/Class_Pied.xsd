@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" 		   
+           xmlns="http://www.minefi.gouv.fr/cp/demat/doccfu"
+           targetNamespace="http://www.minefi.gouv.fr/cp/demat/doccfu"
+		   elementFormDefault="qualified">
+    <xs:include schemaLocation="./Commun_Signature.xsd"/>
+    
+    <xs:complexType name="TPied">
+        <xs:attribute name="NumPage" type="V_Num10" use="required"/>
+        <xs:attribute name="Num2emePage" type="V_Num10" use="optional"/>
+        <xs:attribute name="DateEdition" type="V_Date" use="optional"/>  
+        <xs:attribute name="ExerciceN" type="V_Date" use="optional"/>
+        <xs:attribute name="ExerciceNplus1" type="V_Date" use="optional"/>
+        <xs:attribute name="ChaineNumCompte1" type="V_Texte130" use="optional"/>
+        <xs:attribute name="ChaineNumCompte2" type="V_Texte50" use="optional"/>
+    </xs:complexType>
+</xs:schema>
