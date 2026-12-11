@@ -7,81 +7,191 @@ LANCER
   Fermez la fenetre pour quitter : OSCAR s'arrete tout seul.
 
 PORTABLE
-  Copiez le dossier OSCAR_v1 complet (OSCAR.exe + schema_pes_5_30 + carte) ou vous voulez,
+  Copiez le dossier OSCAR_v1 complet (OSCAR.exe + schemas_PES_v5.31 + carte) ou vous voulez,
   par exemple sur une cle USB. Vos donnees sont enregistrees dans le sous-dossier
-  OSCAR_donnees, cree au premier lancement : factures (avec leur fichier joint), mandats,
+  OSCAR_donnees, cree au premier lancement : nouvelles depenses (avec leurs fichiers joints eventuels), mandats,
   bordereaux, fournisseurs memorises, identifiants Helios et numeros de bordereau et de mandat.
   Elles sont retrouvees a chaque ouverture : il n'y a rien a ressaisir.
   Ne supprimez pas ce dossier. Pour sauvegarder votre travail, copiez-le.
 
 SUPPRESSION
-  Sur l'accueil (tableaux Factures, Mandats, Bordereaux) et sur l'ecran Factures, les boutons
-  "Modifier" et "Supprimer" permettent de corriger les elements. Une facture conserve sa piece
-  jointe si elle n'est pas remplacee. Les mandats se modifient depuis leur repartition; un
+  Sur l'accueil (tableaux Nouvelles depenses, Mandats, Bordereaux) et sur l'ecran Nouvelles depenses, les boutons
+  "Modifier" et "Supprimer" permettent de corriger les elements. Une nouvelle depense peut avoir
+  plusieurs pieces jointes (ajout, remplacement, suppression dans sa fenetre de saisie).
+  Sur l'ecran Mandats, "Supprimer la piece" retire une nouvelle depense apres confirmation. Les mandats
+  se modifient depuis leur repartition; un
   bordereau peut etre modifie tant que son PES n'a pas ete genere.
-  Une facture ou un mandat deja integre a un bordereau ne peut etre supprime qu'apres
-  suppression de ce bordereau. Supprimer un mandat conserve ses factures ; supprimer un
+  Apres generation du PES, modifier une depense ou son mandat demande confirmation.
+  Son numero comptable reste conserve. Une modification effective marque le bordereau
+  "PES a regenerer" sur l'accueil et dans son recapitulatif. Generez le PES a nouveau
+  avant de le deposer : seule une generation reussie supprime cet avertissement.
+  Sur l'accueil, "Regenerer le PES" ouvre le recapitulatif du bordereau concerne.
+  Fermer le formulaire sans enregistrer ne rend pas le PES obsolete.
+  Une nouvelle depense ou un mandat deja integre a un bordereau ne peut etre supprime qu'apres
+  suppression de ce bordereau. Supprimer un mandat conserve ses nouvelles depenses ; supprimer un
   bordereau libere ses mandats.
 
 AFFICHAGE
   OSCAR s'ouvre en fenetre maximisee. Appuyez sur F11 pour passer en plein ecran.
+  Le logo officiel est integre a l'executable et utilise comme icone d'application.
+
+BORDEREAU DE TITRES
+  Dans le menu gauche, "Bordereau de titres" ouvre ASA-Facile dans un nouvel onglet.
+  Connectez-vous directement sur ce site pour saisir vos titres.
+  OSCAR ne stocke et ne transmet aucun identifiant de connexion a ASA-Facile.
+
+ADMISSION EN NON VALEUR
+  Dans "Nouvelle saisie", cliquez sur
+  "Ajouter une admission en non valeur" pour creer un mandat dedie sans nouvelle depense.
+  Saisissez le creancier, le montant, l'annee d'origine de la creance et le
+  proprietaire (obligatoire, distinct du beneficiaire). Les justificatifs sont
+  facultatifs, y compris pour le PES. Si vous en joignez, leur verification reste
+  obligatoire. Le compte 6541 est pre-rempli et reste a confirmer.
+  L'annee d'origine est distincte de l'exercice comptable courant et figure dans
+  l'objet du mandat exporte, avec le proprietaire. Les numeros de mandat et de bordereau suivent le
+  circuit habituel ; aucun numero de l'exemple n'est impose.
+  Les admissions figurent aussi dans la liste des depenses de "Nouvelle saisie"
+  et sur l'accueil, avec la mention "Admission en non valeur". Elles sont incluses
+  dans les totaux, les controles et le test PES de la page des depenses.
+  "Modifier" permet de completer leur annee d'origine et leur proprietaire.
+  Le mandat peut ensuite etre selectionne dans un bordereau comme les autres.
+  Les codes PES et le traitement comptable restent a valider avec le comptable.
 
 PREMIERE UTILISATION
-  La saisie demarre directement sur Factures. Les controles s'affichent a chaque etape ;
-  un SIRET manquant est signale des la facture et peut etre ajoute avec "Modifier".
-  Factures -> Mandats ("Confirmer et creer le bordereau") -> Bordereau -> Recapitulatif.
+  Dans le menu gauche, "Nouvelle saisie" ouvre l'ecran Nouvelles depenses.
+  Cliquez sur "Nouvelle depense" pour ajouter une depense. Les controles s'affichent a chaque etape ;
+  un SIRET manquant est signale des la nouvelle depense et peut etre ajoute avec "Modifier".
+  L'entree "Bordereaux de Mandat" de la barre laterale affiche la liste des
+  bordereaux existants (numero, date, mandats, montant et statut).
+  "Ouvrir" affiche le recapitulatif du bordereau choisi. Les actions de
+  modification, suppression et regeneration du PES gardent leurs controles.
+  "Creer un nouveau bordereau" ouvre la repartition des pieces disponibles,
+  comme avant : Mandats ("Confirmer et creer le bordereau") -> Bordereau -> Recapitulatif.
+  Dans Mandats, le tableau affiche uniquement les pieces disponibles, avec le
+  numero comptable a gauche et la case "Inclure" a droite (cochee par defaut).
+  Decochez les pieces a exclure : elles sont conservees, mais ne sont pas integrees
+  a la creation des mandats. Le choix est memorise. Les controles et le test PES
+  portent uniquement sur les pieces cochees ; les mandats existants sont conserves.
+  Les pieces deja dans un bordereau sont masquees. Les mandats selectionnes sont
+  proposes pour le bordereau suivant, dans la limite de 10 mandats par bordereau.
+  Les justificatifs des nouvelles depenses sont facultatifs, de la saisie jusqu'a l'export PES.
+  Si vous en joignez, leur verification reste obligatoire. Les justificatifs
+  des admissions en non valeur sont egalement facultatifs.
+  Les montants sont saisis en TTC uniquement. Chaque nouvelle depense donne lieu a un mandat ;
+  un bordereau contient 10 mandats au maximum. Le SIRET n'est demande que pour les
+  societes, entreprises et artisans.
   Les informations du dossier (nom, adresse, ordonnateur, exercice, budget et presentation)
-  se modifient dans "Parametres", a gauche et sont memorisees sur cet appareil.
+  se modifient dans "Parametres", a gauche et sont memorisees sur cet appareil : cliquez sur
+  "Sauvegarder" pour les enregistrer. L'entree "Tiers" du menu gauche ouvre le
+  repertoire des fournisseurs et beneficiaires, separe des parametres.
+  Cliquez sur "Modifier", puis "Enregistrer le beneficiaire" pour sauvegarder sa
+  fiche (les informations s'appliquent aux prochaines nouvelles depenses).
+  Dans les fiches beneficiaires et les formulaires de depense, le SIRET est
+  controle pendant la saisie (14 chiffres et cle de controle). Un SIRET renseigne
+  mais invalide bloque l'enregistrement. Les espaces sont acceptes.
+  Il peut rester vide pour completer la saisie plus tard ; les controles PES
+  restent applicables. Ce controle concerne les societes, entreprises et artisans,
+  mais pas les particuliers.
+  Le choix "IBAN non necessaire" se regle sur le fournisseur, dans sa fiche ou
+  dans la fenetre d'une depense. Il grise l'IBAN et supprime ses controles,
+  ainsi que ceux du BIC qui ne sera pas transmis. Les valeurs saisies sont conservees.
+  Ce choix est memorise et repris lors de la selection du fournisseur ; pour un
+  nouveau fournisseur, cocher l'option memorise aussi sa fiche.
+  Il s'applique aux prochaines depenses et aux pieces existantes non exportees.
+  Les pieces deja exportees restent inchangees. Sans cette option, les controles
+  habituels restent actifs. Le PES n'inclut ni coordonnees bancaires ni mode de
+  reglement pour ces pieces ; le traitement comptable reste a confirmer avec le comptable.
   Le bloc "Parametres du flux PES V2" regroupe le codique (044017), le SIRET de l'ASA
   (29440226800014), les codes Helios et la numerotation. Verifiez-les avec le comptable.
   Renseignez le code collectivite et le code
   budget PES (2 caracteres). L'identifiant budget 92900 ne peut pas remplacer le CodBud PES :
   confirmez le code de 2 caracteres avec le comptable, puis cliquez sur "Generer le PES V2".
   Les champs du flux PES V2 ont une bulle d'aide (survolez le "?").
-  Les numeros de bordereau et de mandat sont pre-remplis d'apres les bordereaux existants
+  Le numero du bordereau est propose d'apres le parametre "N° du prochain bordereau".
+  Il est modifiable sur la page de creation ou de modification du bordereau :
+  entier unique de 1 a 9999999, repris tel quel dans le PES et son test.
+  Apres export PES, il est fige. La proposition suivante avance au-dela des
+  numeros deja utilises, sans remettre la numerotation en arriere.
+  Chaque numero comptable de mandat
+  est propose automatiquement a la saisie, en incrementant les numeros existants.
+  Le champ "Numero de mandat" est dans la fenetre de saisie ou de modification
+  de la depense (ou de l'admission). Il est enregistre avec les autres informations.
+  Il doit etre unique et compris entre 1 et 99999999. Le meme numero est affiche partout
+  et exporte dans IdPce du PES ; la reference interne reste masquee.
+  Apres export PES, le numero est fige. Les anciens exports conservent leurs numeros.
+  Le parametre "N du prochain mandat" sert aux nouvelles saisies, sans renumeroter
+  les mandats existants. Les numeros sont pre-remplis d'apres les bordereaux existants
   (liste "Reprise de la numerotation" : suite du dernier bordereau connu de l'exercice,
   debut d'exercice ou saisie manuelle). Verifiez-les aupres du comptable.
-  Le fichier XML est controle au schema PES V2 5.30 puis telecharge.
+  Le fichier XML est controle au schema PES V2 5.31 puis telecharge.
 
 CREER UN CFU
   Depuis l'accueil, choisissez "Creer un CFU". Un parcours guide permet de saisir la partie
   ordonnateur du budget principal M57 vote par nature :
   1. Dossier : identite reprise de Parametres, service comptable et code technique de la
      maquette TotEM. Les codes inconnus ne sont pas inventes.
-  2. Depenses et recettes : budget initial, modifications votees, realisations nettes des
-     annulations et restes a realiser. Ajoutez les lignes manquantes si besoin.
-  3. Resultats : reports anterieurs 001/002 et resultats calcules automatiquement.
-  4. Annexes : membres de l'ASA, patrimoine, personnel, emprunts, engagements, deliberation,
+  2. Depenses : budget initial, modifications votees, mandats nets des annulations
+     et restes a realiser. Ajoutez les depenses manquantes si besoin.
+  3. Recettes : previsions initiales, modifications votees, titres nets des annulations
+     et restes a realiser. Ajoutez les recettes manquantes si besoin.
+     Chaque etape affiche ses lignes, ses totaux de credits et ses controles.
+     Les lignes sont identifiees par leur libelle, sans numero d'affichage :
+     ces numeros ne sont pas transmis dans le flux CFU.
+     Les brouillons existants conservent toutes leurs lignes et leurs montants.
+  4. Resultats : reports anterieurs 001/002 et resultats calcules automatiquement.
+     Confirmez ici l'absence d'operations d'investissement, en depenses et en recettes.
+  5. Annexes : membres de l'ASA, patrimoine, personnel, emprunts, engagements, deliberation,
      signataires et autres annexes du schema local. Choisissez sans objet apres verification,
      saisie dans OSCAR, ou complement dans TotEM. Les annexes differees ne sont pas exportees
      et sont mentionnees dans le rapport. La page de vote peut etre differee avant le vote.
-  5. Verification : exporter le XML ordonnateur, ou importer les etats du comptable pour
-     assembler le CFU. Le SIRET, l'exercice, le budget principal, M57 et le codique sont
-     controles ; les montants doivent encore etre rapproches avec le comptable.
-  Pour 2026 uniquement, les credits proposes proviennent de l'analyse du BP fourni :
+     Les autres precisions d'une fiche sont des champs facultatifs transmis dans le
+     XML pour TotEM lorsqu'ils sont renseignes. Cette section est masquee si elle est vide.
+  6. Verification : controlez les points signales, puis choisissez "Generer le XML
+     ordonnateur". Le fichier est nomme CFU_[exercice]_ordonnateur_brouillon.xml.
+     Les etats comptables (bilan, compte de resultat, balances) ne sont pas saisis dans
+     OSCAR : le comptable les ajoute dans CDG-D.  Pour 2026 uniquement, les credits proposes proviennent de l'analyse du BP fourni :
   depenses 15 975,48 EUR, recettes nouvelles 7 515,00 EUR et report R002 8 460,48 EUR.
   Confirmez ces propositions avec les originaux votes et les modifications de l'annee.
-  Les comptes exacts restent a verifier. Aucune realisation n'est deduite des factures OSCAR
+  Les comptes exacts restent a verifier. Aucune realisation n'est deduite des nouvelles depenses OSCAR
   ni du budget previsionnel : laissez vide tant que le chiffre est inconnu, saisissez 0
   seulement apres verification. Les reports ne sont pas des recettes nouvelles.
   La saisie est memorisee sur cet appareil, separement pour chaque exercice de Parametres.
-  Le fichier du comptable doit etre reimporte apres fermeture. Un XML DocumentComptable
-  autonome ou un CFU contenant sa partie comptable est accepte ; les fichiers multibudgets
-  doivent etre remplaces par une extraction du seul budget concerne.
   Telechargez aussi le rapport de preparation : il contient les controles, les annexes a
   completer et une copie des saisies. Conservez-le confidentiellement s'il contient des
   noms de proprietaires ou d'autres informations personnelles.
-  Les XML generes sont des brouillons non signes et non scelles. Le schema local V118 sert
-  de base aux champs ; OSCAR n'execute pas sa validation complete lors de l'export.
+  Le XML ordonnateur et le BP sont des brouillons non signes et non scelles, valides contre
+  DocumentBudgetaire.xsd (XSD 1.0.21). Cette validation locale est integree a OSCAR (aucun
+  logiciel supplementaire, Java inutile). L'export est bloque si le XML est invalide ou si
+  les schemas manquent. Le joker des annexes ne valide pas leur contenu metier.
   Confirmez la version de schema et la maquette de l'exercice, puis controlez dans TotEM.
-  Le bilan, le compte de resultat et la balance du comptable ne sont pas saisis ni
-  reconstitues par OSCAR. Le circuit officiel de consolidation, de vote et de transmission
-  du CFU reste necessaire.
-
+  Le circuit officiel de consolidation, de vote et de transmission du CFU reste necessaire.
+  Le fichier a importer dans TotEM est le XML ordonnateur : dans le circuit, les etats du
+  comptable viennent de CDG-D. Circuit officiel (guide TotEM 3.1, nov. 2025),
+  rappele aussi a l'etape "Verifier et generer" :
+    1. Importer le XML ordonnateur dans TotEM, completer la partie IV, controler, visualiser
+       le CFU provisoire (sans sceller).
+    2. Envoyer au comptable l'archive ZIP "Document CFU ordonnateur" (XML + PDF des etats
+       annexes) par PES PJ via Helios : nature de decision 10, domaine 04-Budget, type de piece
+       012 (XML) et 013 (PDF).
+    3. Le comptable ajoute ses etats dans CDG-D ; reimporter le CFU enrichi dans TotEM et
+       visualiser le PDF pour le vote.
+    4. Apres le vote : validation dans CDG-D, reimport du flux definitif signe, puis
+       "Valider et sceller le flux" dans TotEM. Sans scellement, le flux est rejete par
+       Actes budgetaires et Helios.
+    5. Transmission au prefet par un operateur ACTES homologue : nature d'acte 5, matiere 7.1,
+       XML scelle en type de piece 99, deliberation PDF signee en type 70.
+  Les comptes proposes (BP et CFU) viennent du plan de comptes M57 2025 ; OSCAR affiche un
+  avertissement quand l'exercice differe. TotEM utilise le plan de l'exercice : lancez son
+  "Aide au controle" apres l'import.
 LIMITES
   - Le fichier n'est pas signe electroniquement.
   - Les codes tiers et le triplet de mandat sont a valider avec le comptable.
   - La carte du quartier est stockee localement (dossier carte, imagerie IGN zoom 15 a 19) :
     aucune connexion Internet n'est necessaire. Son perimetre est limite au quartier.
+  - OSCAR fonctionne sans connexion Internet : il ouvre un petit serveur local (127.0.0.1, port 47831).
+    Si ce port est occupe ou reserve sur un ordinateur, OSCAR essaie automatiquement les ports 47832 a 47850
+    et memorise celui retenu dans OSCAR_donnees\oscar-port.txt (les donnees du navigateur dependent du port :
+    ne supprimez pas ce fichier). Si aucun port n'est utilisable (strategie de securite, VPN...), OSCAR bascule
+    automatiquement en mode sans port : il pilote Edge/Chrome par un tuyau interne, sans ouvrir aucun port reseau.
   - Si Windows affiche un avertissement SmartScreen (application non signee),
     choisissez "Informations complementaires" puis "Executer quand meme".

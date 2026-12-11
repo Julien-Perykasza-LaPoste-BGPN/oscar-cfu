@@ -19,7 +19,7 @@ using System.Xml.Schema;
 
 namespace Oscar
 {
-    static class Program
+    static partial class Program
     {
         const int DefaultPort = 47831;
         const int PortCount = 20;
@@ -43,16 +43,41 @@ namespace Oscar
         [STAThread]
         static int Main()
         {
-            HttpListener listener = StartListener();
-            if (listener == null) return 0;
+            bool alreadyRunning = false;
+            Exception failure = null;
+            // OSCAR_SANS_PORT=1 force le mode sans port (diagnostic).
+            HttpListener listener = Environment.GetEnvironmentVariable("OSCAR_SANS_PORT") == "1" ? null : StartListener(out alreadyRunning, out failure);
+            if (alreadyRunning) return 0;
 
-            Thread server = new Thread(delegate() { Serve(listener); });
-            server.IsBackground = true;
-            server.Start();
+            Process window;
+            if (listener != null)
+            {
+                Thread server = new Thread(delegate() { Serve(listener); });
+                server.IsBackground = true;
+                server.Start();
+                window = OpenWindow();
+            }
+            else
+            {
+                // Aucun port utilisable : repli sans port (voir PipeHost.cs).
+                if (!PipeAcquireInstance())
+                {
+                    PipeFocusExisting();
+                    return 0;
+                }
+                string error;
+                window = PipeStart(out error);
+                if (window == null)
+                {
+                    MessageBox.Show("OSCAR n'a pas pu demarrer.\n\nServeur local (ports " + DefaultPort + " a " + (DefaultPort + PortCount - 1) + ") : " +
+                        (failure != null ? failure.Message : "indisponible") + "\nMode sans port : " + error +
+                        "\n\nFermez les autres programmes (VPN, Docker, WSL...) ou redemarrez le poste, puis relancez OSCAR.", "OSCAR v1", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return 0;
+                }
+            }
             // Compile les schémas XSD en tâche de fond pour que la première validation PES ne soit pas lente.
             ThreadPool.QueueUserWorkItem(delegate { GetSchemas(); });
 
-            Process window = OpenWindow();
             DateTime started = DateTime.UtcNow;
             while (true)
             {
@@ -64,7 +89,7 @@ namespace Oscar
                 if (pinged && silence > 180) break;
                 if (!pinged && (DateTime.UtcNow - started).TotalSeconds > 90) break;
             }
-            listener.Stop();
+            if (listener != null) listener.Stop();
             return 0;
         }
 
@@ -110,10 +135,11 @@ namespace Oscar
         }
 
         // Demarre le serveur local. Un port occupe ou reserve par Windows ne doit pas laisser une fenetre vide : on essaie les ports suivants.
-        // Retourne null si une autre instance d'OSCAR tourne deja (sa fenetre est rouverte) ou si aucun port n'est utilisable (message affiche).
-        static HttpListener StartListener()
+        // Retourne null si une autre instance d'OSCAR tourne deja (alreadyRunning, sa fenetre est rouverte) ou si aucun port n'est utilisable (mode sans port).
+        static HttpListener StartListener(out bool alreadyRunning, out Exception last)
         {
-            Exception last = null;
+            alreadyRunning = false;
+            last = null;
             foreach (int candidate in CandidatePorts())
             {
                 string url = "http://127.0.0.1:" + candidate + "/";
@@ -133,6 +159,7 @@ namespace Oscar
                         Url = url;
                         OpenWindow();
                         if (maximizer != null) maximizer.Join();
+                        alreadyRunning = true;
                         return null;
                     }
                     continue;
@@ -147,9 +174,6 @@ namespace Oscar
                 catch (Exception) { }
                 return listener;
             }
-            MessageBox.Show("OSCAR n'a pas pu demarrer son serveur local (ports " + DefaultPort + " a " + (DefaultPort + PortCount - 1) + " indisponibles).\n\n" +
-                "Fermez les autres programmes (VPN, Docker, WSL...) ou redemarrez le poste, puis relancez OSCAR.\n\n" +
-                (last != null ? last.Message : ""), "OSCAR v1", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return null;
         }
 
@@ -301,47 +325,95 @@ namespace Oscar
                 HttpListenerContext context;
                 try { context = listener.GetContext(); }
                 catch (Exception) { return; }
-                ThreadPool.QueueUserWorkItem(delegate { Handle(context); });
+                ThreadPool.QueueUserWorkItem(delegate { HandleHttp(context); });
             }
         }
 
-        static void Handle(HttpListenerContext context)
+        // Requete/reponse independantes du transport : HttpListener (port local) ou interception du navigateur par tuyau (aucun port).
+        internal sealed class Ctx
+        {
+            public string Method = "GET";
+            public string Host = "";
+            public string Path = "/";
+            public System.Collections.Specialized.NameValueCollection Query = new System.Collections.Specialized.NameValueCollection();
+            public string IfNoneMatch = "";
+            public string AcceptEncoding = "";
+            public byte[] Body = new byte[0];
+            public int Status = 200;
+            public string ContentType = "text/plain";
+            public List<KeyValuePair<string, string>> Headers = new List<KeyValuePair<string, string>>();
+            public byte[] Data = new byte[0];
+            public string BodyText()
+            {
+                using (StreamReader reader = new StreamReader(new MemoryStream(Body), Encoding.UTF8)) return reader.ReadToEnd();
+            }
+        }
+
+        static void HandleHttp(HttpListenerContext context)
+        {
+            Ctx ctx = new Ctx();
+            try
+            {
+                ctx.Method = context.Request.HttpMethod;
+                ctx.Host = context.Request.Headers["Host"] ?? "";
+                ctx.Path = context.Request.Url.AbsolutePath;
+                ctx.Query = context.Request.QueryString;
+                ctx.IfNoneMatch = context.Request.Headers["If-None-Match"] ?? "";
+                ctx.AcceptEncoding = context.Request.Headers["Accept-Encoding"] ?? "";
+                if (context.Request.HasEntityBody)
+                    using (MemoryStream buffer = new MemoryStream())
+                    {
+                        context.Request.InputStream.CopyTo(buffer);
+                        ctx.Body = buffer.ToArray();
+                    }
+                Handle(ctx);
+                context.Response.StatusCode = ctx.Status;
+                context.Response.ContentType = ctx.ContentType;
+                foreach (KeyValuePair<string, string> header in ctx.Headers) context.Response.Headers[header.Key] = header.Value;
+                context.Response.ContentLength64 = ctx.Data.Length;
+                if (ctx.Data.Length > 0) context.Response.OutputStream.Write(ctx.Data, 0, ctx.Data.Length);
+                context.Response.OutputStream.Close();
+            }
+            catch (Exception)
+            {
+                try { context.Response.Abort(); } catch (Exception) { }
+            }
+        }
+
+        internal static void Handle(Ctx context)
         {
             try
             {
-                string host = context.Request.Headers["Host"] ?? "";
-                if (host != "127.0.0.1:" + Port)
+                if (context.Host != "127.0.0.1:" + Port)
                 {
                     Send(context, 403, "text/plain", "Interdit");
                     return;
                 }
-                string path = context.Request.Url.AbsolutePath;
+                string path = context.Path;
                 if (path == "/api/ping")
                 {
                     pinged = true;
                     lastPing = DateTime.UtcNow;
                     Send(context, 204, "text/plain", "");
                 }
-                else if (path == "/api/valider" && context.Request.HttpMethod == "POST")
+                else if (path == "/api/valider" && context.Method == "POST")
                 {
-                    string xml;
-                    using (StreamReader reader = new StreamReader(context.Request.InputStream, Encoding.UTF8)) xml = reader.ReadToEnd();
+                    string xml = context.BodyText();
                     pinged = true;
                     lastPing = DateTime.UtcNow;
                     XmlSchemaSet set = GetSchemas();
                     if (set == null) Send(context, 503, "text/plain", pesSchemaLoadError);
                     else Send(context, 200, "application/json", Validate(xml, set));
                 }
-                else if (path == "/api/valider-cfu" && context.Request.HttpMethod == "POST")
+                else if (path == "/api/valider-cfu" && context.Method == "POST")
                 {
-                    string schemaType = context.Request.QueryString["schema"];
+                    string schemaType = context.Query["schema"];
                     if (schemaType != "budgetaire")
                     {
                         Send(context, 400, "application/json", ToJson(new List<string> { "Type de schéma XSD inconnu." }, "1.0.21", ""));
                         return;
                     }
-                    string xml;
-                    using (StreamReader reader = new StreamReader(context.Request.InputStream, Encoding.UTF8)) xml = reader.ReadToEnd();
+                    string xml = context.BodyText();
                     pinged = true;
                     lastPing = DateTime.UtcNow;
                     bool engineAvailable;
@@ -351,7 +423,7 @@ namespace Oscar
                     int status = !engineAvailable ? 503 : errors.Count > 0 ? 422 : 200;
                     Send(context, status, "application/json", ToJson(errors, "1.0.21", warning));
                 }
-                else if (path == "/api/quitter" && context.Request.HttpMethod == "POST")
+                else if (path == "/api/quitter" && context.Method == "POST")
                 {
                     Send(context, 204, "text/plain", "");
                     new Thread(CloseApplication).Start();
@@ -362,9 +434,9 @@ namespace Oscar
                     Send(context, 200, "application/json", "{\"pes\":" + JsonText(PesSchemaVersion()) +
                         ",\"warning\":" + JsonText(pesSchemaWarning) + ",\"error\":" + JsonText(pesSchemaLoadError) + "}");
                 }
-                else if (path == "/api/maj" && context.Request.HttpMethod == "GET")
+                else if (path == "/api/maj" && context.Method == "GET")
                 {
-                    Send(context, 200, "application/json", CheckUpdate(context.Request.QueryString["cible"]));
+                    Send(context, 200, "application/json", CheckUpdate(context.Query["cible"]));
                 }
                 else if (path == "/" || path == "/index.html")
                 {
@@ -440,7 +512,7 @@ namespace Oscar
         }
 
         // Le navigateur revalide à chaque fois (no-cache) mais reçoit un 304 tant que l'exécutable n'a pas changé.
-        static void SendResource(HttpListenerContext context, string name, string contentType)
+        static void SendResource(Ctx context, string name, string contentType)
         {
             byte[] data = ResourceBytes(name);
             if (data == null)
@@ -449,33 +521,30 @@ namespace Oscar
                 return;
             }
             string etag = "\"" + BuildTag + "-" + name + "\"";
-            context.Response.Headers["ETag"] = etag;
-            context.Response.Headers["Cache-Control"] = "no-cache";
-            if (context.Request.Headers["If-None-Match"] == etag)
+            context.Headers.Add(new KeyValuePair<string, string>("ETag", etag));
+            context.Headers.Add(new KeyValuePair<string, string>("Cache-Control", "no-cache"));
+            if (context.IfNoneMatch == etag)
             {
-                context.Response.StatusCode = 304;
-                context.Response.OutputStream.Close();
+                context.Status = 304;
+                context.Data = new byte[0];
                 return;
             }
             bool text = contentType.StartsWith("text/", StringComparison.Ordinal) || contentType.StartsWith("application/javascript", StringComparison.Ordinal);
             if (text)
             {
-                context.Response.Headers["Vary"] = "Accept-Encoding";
-                string accepted = context.Request.Headers["Accept-Encoding"] ?? "";
-                if (accepted.IndexOf("gzip", StringComparison.OrdinalIgnoreCase) >= 0)
+                context.Headers.Add(new KeyValuePair<string, string>("Vary", "Accept-Encoding"));
+                if (context.AcceptEncoding.IndexOf("gzip", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     data = Compressed(name, data);
-                    context.Response.Headers["Content-Encoding"] = "gzip";
+                    context.Headers.Add(new KeyValuePair<string, string>("Content-Encoding", "gzip"));
                 }
             }
-            context.Response.StatusCode = 200;
-            context.Response.ContentType = contentType;
-            context.Response.ContentLength64 = data.Length;
-            context.Response.OutputStream.Write(data, 0, data.Length);
-            context.Response.OutputStream.Close();
+            context.Status = 200;
+            context.ContentType = contentType;
+            context.Data = data;
         }
 
-        static void ServeMapFile(HttpListenerContext context, string urlPath)
+        static void ServeMapFile(Ctx context, string urlPath)
         {
             string root = Path.GetFullPath(Path.Combine(BaseDir, "carte")) + Path.DirectorySeparatorChar;
             string file = Path.GetFullPath(Path.Combine(BaseDir, urlPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
@@ -490,28 +559,23 @@ namespace Oscar
                 : extension == ".png" ? "image/png"
                 : extension == ".jpg" ? "image/jpeg"
                 : "application/octet-stream";
-            byte[] data = File.ReadAllBytes(file);
-            context.Response.StatusCode = 200;
-            context.Response.ContentType = type;
-            context.Response.Headers["Cache-Control"] = "max-age=86400";
-            context.Response.ContentLength64 = data.Length;
-            context.Response.OutputStream.Write(data, 0, data.Length);
-            context.Response.OutputStream.Close();
+            context.Status = 200;
+            context.ContentType = type;
+            context.Headers.Add(new KeyValuePair<string, string>("Cache-Control", "max-age=86400"));
+            context.Data = File.ReadAllBytes(file);
         }
 
-        static void Send(HttpListenerContext context, int status, string contentType, string body)
+        static void Send(Ctx context, int status, string contentType, string body)
         {
             Send(context, status, contentType + "; charset=utf-8", Encoding.UTF8.GetBytes(body));
         }
 
-        static void Send(HttpListenerContext context, int status, string contentType, byte[] data)
+        static void Send(Ctx context, int status, string contentType, byte[] data)
         {
-            context.Response.StatusCode = status;
-            context.Response.ContentType = contentType;
-            context.Response.Headers["Cache-Control"] = "no-store";
-            context.Response.ContentLength64 = data.Length;
-            if (data.Length > 0) context.Response.OutputStream.Write(data, 0, data.Length);
-            context.Response.OutputStream.Close();
+            context.Status = status;
+            context.ContentType = contentType;
+            context.Headers.Add(new KeyValuePair<string, string>("Cache-Control", "no-store"));
+            context.Data = data;
         }
 
         static bool TryParsePesSchemaVersion(string directory, out Version version)

@@ -18,7 +18,7 @@ $out = Join-Path $PSScriptRoot "..\OSCAR_v1\OSCAR.exe"
     /resource:"$PSScriptRoot\suivi.js,suivi.js" `
     /resource:"$PSScriptRoot\bureau.js,bureau.js" `
     /resource:"$PSScriptRoot\outils.js,outils.js" `
-    /reference:System.dll /reference:System.Xml.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll `
-    "$PSScriptRoot\Program.cs"
+    /reference:System.dll /reference:System.Xml.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll `
+    "$PSScriptRoot\Program.cs" "$PSScriptRoot\PipeHost.cs"
 if ($LASTEXITCODE -ne 0) { throw "Echec de la compilation" }
 Write-Output "OSCAR.exe genere : $((Resolve-Path $out).Path)"
