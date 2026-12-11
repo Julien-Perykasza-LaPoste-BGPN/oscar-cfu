@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -20,42 +21,43 @@ namespace Oscar
 {
     static class Program
     {
-        const int Port = 47831;
+        const int DefaultPort = 47831;
+        const int PortCount = 20;
         const string PesNamespace = "http://www.minefi.gouv.fr/cp/helios/pes_v2/Rev0/aller";
         static readonly string BaseDir = AppDomain.CurrentDomain.BaseDirectory;
-        static readonly string Url = "http://127.0.0.1:" + Port + "/";
+        static readonly string PortFile = Path.Combine(BaseDir, "OSCAR_donnees", "oscar-port.txt");
+        static int Port = DefaultPort;
+        static string Url = "http://127.0.0.1:" + DefaultPort + "/";
         static DateTime lastPing = DateTime.UtcNow;
         static bool pinged;
+        static volatile bool quitRequested;
         static XmlSchemaSet schemas;
         static bool schemasLoaded;
+        static string loadedPesSchemaVersion = "";
+        static string pesSchemaWarning = "";
+        static string pesSchemaLoadError = "";
         static readonly object schemaLock = new object();
+        static XmlSchemaSet budgetSchemas;
+        static readonly object budgetSchemaLock = new object();
 
         [STAThread]
         static int Main()
         {
-            HttpListener listener = new HttpListener();
-            listener.Prefixes.Add(Url);
-            try
-            {
-                listener.Start();
-            }
-            catch (HttpListenerException)
-            {
-                // Une autre instance d'OSCAR tourne deja : on rouvre simplement une fenetre.
-                OpenWindow();
-                if (maximizer != null) maximizer.Join();
-                return 0;
-            }
+            HttpListener listener = StartListener();
+            if (listener == null) return 0;
 
             Thread server = new Thread(delegate() { Serve(listener); });
             server.IsBackground = true;
             server.Start();
+            // Compile les schémas XSD en tâche de fond pour que la première validation PES ne soit pas lente.
+            ThreadPool.QueueUserWorkItem(delegate { GetSchemas(); });
 
             Process window = OpenWindow();
             DateTime started = DateTime.UtcNow;
             while (true)
             {
                 Thread.Sleep(1000);
+                if (quitRequested) break;
                 double silence = (DateTime.UtcNow - lastPing).TotalSeconds;
                 bool windowClosed = window != null && window.HasExited;
                 if (pinged && windowClosed && silence > 15) break;
@@ -70,31 +72,187 @@ namespace Oscar
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int command);
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hWnd, int index);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr lParam);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder text, int maxCount);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
+        // Le port est celui memorise dans OSCAR_donnees (les donnees du navigateur sont rattachees a l'adresse), sinon 47831, puis les suivants.
+        static List<int> CandidatePorts()
+        {
+            List<int> ports = new List<int>();
+            try
+            {
+                int saved;
+                if (File.Exists(PortFile) && int.TryParse(File.ReadAllText(PortFile).Trim(), out saved) && saved >= DefaultPort && saved < DefaultPort + PortCount) ports.Add(saved);
+            }
+            catch (Exception) { }
+            for (int port = DefaultPort; port < DefaultPort + PortCount; port++) if (!ports.Contains(port)) ports.Add(port);
+            return ports;
+        }
+
+        static bool IsOscarRunning(int port)
+        {
+            try
+            {
+                HttpWebRequest request = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + port + "/api/ping");
+                request.Method = "POST";
+                request.ContentLength = 0;
+                request.Proxy = null;
+                request.Timeout = 1500;
+                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse()) return response.StatusCode == HttpStatusCode.NoContent;
+            }
+            catch (Exception) { return false; }
+        }
+
+        // Demarre le serveur local. Un port occupe ou reserve par Windows ne doit pas laisser une fenetre vide : on essaie les ports suivants.
+        // Retourne null si une autre instance d'OSCAR tourne deja (sa fenetre est rouverte) ou si aucun port n'est utilisable (message affiche).
+        static HttpListener StartListener()
+        {
+            Exception last = null;
+            foreach (int candidate in CandidatePorts())
+            {
+                string url = "http://127.0.0.1:" + candidate + "/";
+                HttpListener listener = new HttpListener();
+                listener.Prefixes.Add(url);
+                try
+                {
+                    listener.Start();
+                }
+                catch (Exception ex)
+                {
+                    last = ex;
+                    listener.Close();
+                    if (IsOscarRunning(candidate))
+                    {
+                        Port = candidate;
+                        Url = url;
+                        OpenWindow();
+                        if (maximizer != null) maximizer.Join();
+                        return null;
+                    }
+                    continue;
+                }
+                Port = candidate;
+                Url = url;
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(PortFile));
+                    File.WriteAllText(PortFile, candidate.ToString(CultureInfo.InvariantCulture));
+                }
+                catch (Exception) { }
+                return listener;
+            }
+            MessageBox.Show("OSCAR n'a pas pu demarrer son serveur local (ports " + DefaultPort + " a " + (DefaultPort + PortCount - 1) + " indisponibles).\n\n" +
+                "Fermez les autres programmes (VPN, Docker, WSL...) ou redemarrez le poste, puis relancez OSCAR.\n\n" +
+                (last != null ? last.Message : ""), "OSCAR v1", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
+        }
+
         delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        // Fenetre d'application OSCAR : titre "OSCAR v1..." ET processus navigateur (evite de confondre avec un autre programme qui afficherait le meme titre).
+        static bool IsOscarWindow(IntPtr handle)
+        {
+            if (!IsWindowVisible(handle)) return false;
+            StringBuilder title = new StringBuilder(256);
+            GetWindowText(handle, title, title.Capacity);
+            if (!title.ToString().StartsWith("OSCAR v1", StringComparison.Ordinal)) return false;
+            uint pid;
+            GetWindowThreadProcessId(handle, out pid);
+            try
+            {
+                string name = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();
+                return name == "msedge" || name == "chrome";
+            }
+            catch (Exception) { return false; }
+        }
+
+        // Le plein ecran du navigateur (F11) supprime la barre de titre.
+        static bool HasTitleBar(IntPtr handle)
+        {
+            return (GetWindowLong(handle, -16) & 0xC00000) == 0xC00000;
+        }
+
+        // Envoie F11 directement au contenu du navigateur : cela fonctionne sans que la fenetre ait le focus.
+        static void ToggleBrowserFullScreen(IntPtr window)
+        {
+            IntPtr target = IntPtr.Zero;
+            EnumChildWindows(window, delegate(IntPtr child, IntPtr lParam)
+            {
+                StringBuilder name = new StringBuilder(128);
+                GetClassName(child, name, name.Capacity);
+                if (name.ToString() == "Chrome_RenderWidgetHostHWND") target = child;
+                return true;
+            }, IntPtr.Zero);
+            if (target == IntPtr.Zero) return;
+            PostMessage(target, 0x100, new IntPtr(0x7A), new IntPtr(0x003B0001));
+            PostMessage(target, 0x101, new IntPtr(0x7A), new IntPtr(unchecked((int)0xC03B0001)));
+        }
 
         static Thread maximizer;
 
-        // Edge ignore --start-maximized quand le profil memorise deja une taille : on maximise donc la fenetre une fois ouverte.
+        static Icon smallIcon, bigIcon;
+
+        static void SetWindowIcons(IntPtr handle)
+        {
+            if (smallIcon == null)
+            {
+                using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("favicon.ico"))
+                {
+                    byte[] data = new byte[resource.Length];
+                    int read = 0;
+                    while (read < data.Length) read += resource.Read(data, read, data.Length - read);
+                    smallIcon = new Icon(new MemoryStream(data), 16, 16);
+                    bigIcon = new Icon(new MemoryStream(data), 32, 32);
+                }
+            }
+            SendMessage(handle, 0x80, IntPtr.Zero, smallIcon.Handle);
+            SendMessage(handle, 0x80, new IntPtr(1), bigIcon.Handle);
+        }
+
+        // Edge ignore souvent --start-maximized quand le profil memorise deja une taille : on maximise donc la fenetre apres son ouverture
+        // (et on quitte le plein ecran F11 s'il avait ete memorise). L'icone est imposee de facon repetee car Edge peut la reinitialiser.
         static void MaximizeWindowWhenReady()
         {
             maximizer = new Thread(delegate()
             {
-                for (int attempt = 0; attempt < 40; attempt++)
+                int passes = 0;
+                int presses = 0;
+                bool adjusted = false;
+                for (int attempt = 0; attempt < 40 || (passes > 0 && passes < 60); attempt++)
                 {
                     Thread.Sleep(500);
                     bool found = false;
                     EnumWindows(delegate(IntPtr handle, IntPtr lParam)
                     {
-                        StringBuilder title = new StringBuilder(256);
-                        GetWindowText(handle, title, title.Capacity);
-                        if (IsWindowVisible(handle) && title.ToString().StartsWith("OSCAR v1", StringComparison.Ordinal))
+                        if (!IsIconic(handle) && IsOscarWindow(handle))
                         {
-                            ShowWindow(handle, 3);
+                            SetWindowIcons(handle);
+                            // Fenetre maximisee (barre de titre conservee pour deplacer OSCAR d'un ecran a l'autre) : on ne le force qu'a l'ouverture.
+                            if (passes >= 2 && !adjusted)
+                            {
+                                if (HasTitleBar(handle))
+                                {
+                                    adjusted = true;
+                                    if (!IsZoomed(handle)) ShowWindow(handle, 3);
+                                }
+                                else if (presses < 4 && passes % 3 == 2)
+                                {
+                                    presses++;
+                                    ToggleBrowserFullScreen(handle);
+                                }
+                            }
                             found = true;
                         }
                         return true;
                     }, IntPtr.Zero);
-                    if (found) return;
+                    if (found) passes++;
+                    if (passes >= 60) return;
                 }
             });
             maximizer.IsBackground = true;
@@ -109,14 +267,16 @@ namespace Oscar
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Microsoft\Edge\Application\msedge.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Google\Chrome\Application\chrome.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Google\Chrome\Application\chrome.exe")
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Google\Chrome\Application\chrome.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Google\Chrome\Application\chrome.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Edge\Application\msedge.exe")
             };
             foreach (string browser in candidates)
             {
                 if (!File.Exists(browser)) continue;
                 // Profil dedie a cote de l'exe : les donnees (factures, mandats, fournisseurs, identifiants Helios) restent dans le dossier portable.
                 string profile = Path.Combine(BaseDir, "OSCAR_donnees");
-                string args = "--app=" + Url + " --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check --start-maximized --window-size=1320,900";
+                string args = "--app=" + Url + " --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check --start-maximized";
                 try
                 {
                     return Process.Start(new ProcessStartInfo(browser, args) { UseShellExecute = false });
@@ -169,20 +329,58 @@ namespace Oscar
                     pinged = true;
                     lastPing = DateTime.UtcNow;
                     XmlSchemaSet set = GetSchemas();
-                    if (set == null) Send(context, 503, "text/plain", "Schemas PES introuvables");
+                    if (set == null) Send(context, 503, "text/plain", pesSchemaLoadError);
                     else Send(context, 200, "application/json", Validate(xml, set));
+                }
+                else if (path == "/api/valider-cfu" && context.Request.HttpMethod == "POST")
+                {
+                    string schemaType = context.Request.QueryString["schema"];
+                    if (schemaType != "budgetaire")
+                    {
+                        Send(context, 400, "application/json", ToJson(new List<string> { "Type de schéma XSD inconnu." }, "1.0.21", ""));
+                        return;
+                    }
+                    string xml;
+                    using (StreamReader reader = new StreamReader(context.Request.InputStream, Encoding.UTF8)) xml = reader.ReadToEnd();
+                    pinged = true;
+                    lastPing = DateTime.UtcNow;
+                    bool engineAvailable;
+                    List<string> errors;
+                    string warning;
+                    ValidateBudgetXml(xml, out engineAvailable, out errors, out warning);
+                    int status = !engineAvailable ? 503 : errors.Count > 0 ? 422 : 200;
+                    Send(context, status, "application/json", ToJson(errors, "1.0.21", warning));
+                }
+                else if (path == "/api/quitter" && context.Request.HttpMethod == "POST")
+                {
+                    Send(context, 204, "text/plain", "");
+                    new Thread(CloseApplication).Start();
+                }
+                else if (path == "/api/versions")
+                {
+                    GetSchemas();
+                    Send(context, 200, "application/json", "{\"pes\":" + JsonText(PesSchemaVersion()) +
+                        ",\"warning\":" + JsonText(pesSchemaWarning) + ",\"error\":" + JsonText(pesSchemaLoadError) + "}");
+                }
+                else if (path == "/api/maj" && context.Request.HttpMethod == "GET")
+                {
+                    Send(context, 200, "application/json", CheckUpdate(context.Request.QueryString["cible"]));
                 }
                 else if (path == "/" || path == "/index.html")
                 {
-                    using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("index.html"))
-                    using (StreamReader reader = new StreamReader(resource, Encoding.UTF8))
-                        Send(context, 200, "text/html", reader.ReadToEnd());
+                    SendResource(context, "index.html", "text/html; charset=utf-8");
                 }
-                else if (path == "/cfu.js" || path == "/cfu-schema.js")
+                else if (path == "/favicon.ico")
                 {
-                    using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(path.Substring(1)))
-                    using (StreamReader reader = new StreamReader(resource, Encoding.UTF8))
-                        Send(context, 200, "application/javascript", reader.ReadToEnd());
+                    SendResource(context, "favicon.ico", "image/x-icon");
+                }
+                else if (path == "/logo-oscar.png" || path == "/logo-oscar-complet.png")
+                {
+                    SendResource(context, path.Substring(1), "image/png");
+                }
+                else if (path.EndsWith(".js", StringComparison.Ordinal) && path.IndexOf('/', 1) < 0)
+                {
+                    SendResource(context, path.Substring(1), "application/javascript; charset=utf-8");
                 }
                 else if (path.StartsWith("/carte/", StringComparison.Ordinal)) ServeMapFile(context, path);
                 else Send(context, 404, "text/plain", "Introuvable");
@@ -191,6 +389,90 @@ namespace Oscar
             {
                 try { Send(context, 500, "text/plain", "Erreur interne"); } catch (Exception) { }
             }
+        }
+
+        static readonly Dictionary<string, byte[]> resourceCache = new Dictionary<string, byte[]>();
+        static readonly Dictionary<string, byte[]> gzipCache = new Dictionary<string, byte[]>();
+        static readonly string BuildTag = Assembly.GetExecutingAssembly().ManifestModule.ModuleVersionId.ToString("N");
+
+        // Les ressources embarquées sont lues une seule fois et gardées en mémoire (sans l'éventuel BOM UTF-8).
+        static byte[] ResourceBytes(string name)
+        {
+            lock (resourceCache)
+            {
+                byte[] data;
+                if (resourceCache.TryGetValue(name, out data)) return data;
+                using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+                {
+                    if (resource == null) return null;
+                    using (MemoryStream buffer = new MemoryStream())
+                    {
+                        resource.CopyTo(buffer);
+                        data = buffer.ToArray();
+                    }
+                }
+                if ((name.EndsWith(".html", StringComparison.Ordinal) || name.EndsWith(".js", StringComparison.Ordinal)) && data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF)
+                {
+                    byte[] trimmed = new byte[data.Length - 3];
+                    Buffer.BlockCopy(data, 3, trimmed, 0, trimmed.Length);
+                    data = trimmed;
+                }
+                resourceCache[name] = data;
+                return data;
+            }
+        }
+
+        static byte[] Compressed(string name, byte[] data)
+        {
+            lock (gzipCache)
+            {
+                byte[] packed;
+                if (gzipCache.TryGetValue(name, out packed)) return packed;
+                using (MemoryStream buffer = new MemoryStream())
+                {
+                    using (System.IO.Compression.GZipStream zip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionMode.Compress))
+                        zip.Write(data, 0, data.Length);
+                    packed = buffer.ToArray();
+                }
+                gzipCache[name] = packed;
+                return packed;
+            }
+        }
+
+        // Le navigateur revalide à chaque fois (no-cache) mais reçoit un 304 tant que l'exécutable n'a pas changé.
+        static void SendResource(HttpListenerContext context, string name, string contentType)
+        {
+            byte[] data = ResourceBytes(name);
+            if (data == null)
+            {
+                Send(context, 404, "text/plain", "Introuvable");
+                return;
+            }
+            string etag = "\"" + BuildTag + "-" + name + "\"";
+            context.Response.Headers["ETag"] = etag;
+            context.Response.Headers["Cache-Control"] = "no-cache";
+            if (context.Request.Headers["If-None-Match"] == etag)
+            {
+                context.Response.StatusCode = 304;
+                context.Response.OutputStream.Close();
+                return;
+            }
+            bool text = contentType.StartsWith("text/", StringComparison.Ordinal) || contentType.StartsWith("application/javascript", StringComparison.Ordinal);
+            if (text)
+            {
+                context.Response.Headers["Vary"] = "Accept-Encoding";
+                string accepted = context.Request.Headers["Accept-Encoding"] ?? "";
+                if (accepted.IndexOf("gzip", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    data = Compressed(name, data);
+                    context.Response.Headers["Content-Encoding"] = "gzip";
+                }
+            }
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = contentType;
+            context.Response.ContentLength64 = data.Length;
+            context.Response.OutputStream.Write(data, 0, data.Length);
+            context.Response.OutputStream.Close();
         }
 
         static void ServeMapFile(HttpListenerContext context, string urlPath)
@@ -219,13 +501,145 @@ namespace Oscar
 
         static void Send(HttpListenerContext context, int status, string contentType, string body)
         {
-            byte[] data = Encoding.UTF8.GetBytes(body);
+            Send(context, status, contentType + "; charset=utf-8", Encoding.UTF8.GetBytes(body));
+        }
+
+        static void Send(HttpListenerContext context, int status, string contentType, byte[] data)
+        {
             context.Response.StatusCode = status;
-            context.Response.ContentType = contentType + "; charset=utf-8";
+            context.Response.ContentType = contentType;
             context.Response.Headers["Cache-Control"] = "no-store";
             context.Response.ContentLength64 = data.Length;
             if (data.Length > 0) context.Response.OutputStream.Write(data, 0, data.Length);
             context.Response.OutputStream.Close();
+        }
+
+        static bool TryParsePesSchemaVersion(string directory, out Version version)
+        {
+            string name = Path.GetFileName(directory);
+            string text;
+            if (name.StartsWith("schema_pes_", StringComparison.OrdinalIgnoreCase))
+            {
+                text = name.Substring("schema_pes_".Length);
+            }
+            else if (name.StartsWith("schemas_PES_v", StringComparison.OrdinalIgnoreCase))
+            {
+                text = name.Substring("schemas_PES_v".Length);
+            }
+            else
+            {
+                version = null;
+                return false;
+            }
+            return Version.TryParse(text.Replace('_', '.'), out version);
+        }
+
+        static List<string> PesSchemaDirectories()
+        {
+            List<string> directories = new List<string>();
+            if (Directory.Exists(BaseDir))
+            {
+                foreach (string directory in Directory.GetDirectories(BaseDir))
+                {
+                    Version version;
+                    if (TryParsePesSchemaVersion(directory, out version)) directories.Add(directory);
+                }
+            }
+            directories.Sort(delegate(string left, string right)
+            {
+                Version leftVersion, rightVersion;
+                TryParsePesSchemaVersion(left, out leftVersion);
+                TryParsePesSchemaVersion(right, out rightVersion);
+                return rightVersion.CompareTo(leftVersion);
+            });
+            return directories;
+        }
+
+        static string PesSchemaVersion()
+        {
+            return loadedPesSchemaVersion;
+        }
+
+        static string JsonText(string value)
+        {
+            StringBuilder builder = new StringBuilder("\"");
+            foreach (char c in value ?? "")
+            {
+                if (c == '"' || c == '\\') builder.Append('\\').Append(c);
+                else if (c < ' ') builder.Append(' ');
+                else builder.Append(c);
+            }
+            return builder.Append('"').ToString();
+        }
+
+        // Verification de version : les adresses sont fixes (aucune adresse fournie par la page).
+        static string CheckUpdate(string target)
+        {
+            string url = target == "pes" ? "https://www.collectivites-locales.gouv.fr/gerer-les-finances-publiques-locales/dematerialisation-des-comptes-locaux-et-open-data/dematerialisation-comptable-et-budgetaire/le-protocole-dechange-standard-pes"
+                : target == "cfu" ? "https://adullact.net/projects/cfu/" : null;
+            if (url == null) return "{\"ok\":false,\"message\":\"Cible inconnue.\"}";
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
+                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
+                request.UserAgent = "OSCAR-verification-version/1.0";
+                request.Accept = "text/html,application/xhtml+xml";
+                request.Timeout = 20000;
+                request.AllowAutoRedirect = true;
+                string html;
+                using (WebResponse response = request.GetResponse())
+                using (StreamReader reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                    html = reader.ReadToEnd();
+                string text = System.Text.RegularExpressions.Regex.Replace(html, "(?s)<script.*?</script>|<style.*?</style>", " ");
+                text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", " ");
+                text = WebUtility.HtmlDecode(text);
+                text = System.Text.RegularExpressions.Regex.Replace(text, "\\s+", " ");
+                if (text.IndexOf("Anubis", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("not a bot", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return "{\"ok\":false,\"blocked\":true,\"message\":\"Le site refuse les verifications automatiques (protection anti-robot).\"}";
+                string pattern = target == "pes" ? "Sch[e\u00e9]ma XSD\\s*(\\d+(?:\\.\\d+)+)" : "XSD[-\\s]+(\\d+(?:\\.\\d+)+)";
+                Version latest = null;
+                string latestText = null;
+                foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(text, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                {
+                    Version version;
+                    if (Version.TryParse(match.Groups[1].Value, out version) && (latest == null || version > latest))
+                    {
+                        latest = version;
+                        latestText = match.Groups[1].Value;
+                    }
+                }
+                if (latestText == null) return "{\"ok\":false,\"message\":\"Aucune version reconnue dans la page : son contenu a peut-etre change.\"}";
+                return "{\"ok\":true,\"latest\":" + JsonText(latestText) + "}";
+            }
+            catch (Exception ex)
+            {
+                return "{\"ok\":false,\"message\":" + JsonText("Site injoignable : " + ex.Message) + "}";
+            }
+        }
+
+        // Ferme la fenetre de l'application puis les processus du navigateur dedie a OSCAR (meme profil), et arrete le serveur.
+        static void CloseApplication()
+        {
+            Thread.Sleep(400);
+            EnumWindows(delegate(IntPtr handle, IntPtr lParam)
+            {
+                if (IsOscarWindow(handle)) PostMessage(handle, 0x10, IntPtr.Zero, IntPtr.Zero);
+                return true;
+            }, IntPtr.Zero);
+            Thread.Sleep(2500);
+            try
+            {
+                string profile = Path.Combine(BaseDir, "OSCAR_donnees");
+                using (System.Management.ManagementObjectSearcher searcher = new System.Management.ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'msedge.exe' OR Name = 'chrome.exe'"))
+                    foreach (System.Management.ManagementObject item in searcher.Get())
+                    {
+                        string commandLine = item["CommandLine"] as string;
+                        if (commandLine == null || commandLine.IndexOf(profile, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        try { Process.GetProcessById(Convert.ToInt32(item["ProcessId"])).Kill(); } catch (Exception) { }
+                    }
+            }
+            catch (Exception) { }
+            quitRequested = true;
         }
 
         static XmlSchemaSet GetSchemas()
@@ -233,15 +647,59 @@ namespace Oscar
             lock (schemaLock)
             {
                 if (schemasLoaded) return schemas;
+                List<string> directories = PesSchemaDirectories();
+                List<string> failures = new List<string>();
+                string preferredVersion = "";
+                foreach (string directory in directories)
+                {
+                    Version version;
+                    TryParsePesSchemaVersion(directory, out version);
+                    string versionText = version.ToString();
+                    if (preferredVersion.Length == 0) preferredVersion = versionText;
+                    string path = Path.Combine(directory, @"PES_V2\Rev0\PES_Aller.xsd");
+                    if (!File.Exists(path))
+                    {
+                        failures.Add(versionText + " : PES_Aller.xsd introuvable.");
+                        continue;
+                    }
+                    try
+                    {
+                        XmlSchemaSet set = new XmlSchemaSet();
+                        set.XmlResolver = new XmlUrlResolver();
+                        set.Add(PesNamespace, path);
+                        set.Compile();
+                        schemas = set;
+                        loadedPesSchemaVersion = versionText;
+                        if (failures.Count > 0)
+                        {
+                            pesSchemaWarning = "Le schéma PES V2 " + preferredVersion + " n’a pas pu être chargé ; le schéma " +
+                                loadedPesSchemaVersion + " est utilisé en repli. " + failures[0];
+                        }
+                        schemasLoaded = true;
+                        return schemas;
+                    }
+                    catch (XmlSchemaException ex)
+                    {
+                        failures.Add(versionText + " : " + ex.Message);
+                    }
+                    catch (XmlException ex)
+                    {
+                        failures.Add(versionText + " : " + ex.Message);
+                    }
+                    catch (IOException ex)
+                    {
+                        failures.Add(versionText + " : " + ex.Message);
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        failures.Add(versionText + " : " + ex.Message);
+                    }
+                }
                 schemasLoaded = true;
-                string path = Path.Combine(BaseDir, @"schema_pes_5_30\PES_V2\Rev0\PES_Aller.xsd");
-                if (!File.Exists(path)) return null;
-                XmlSchemaSet set = new XmlSchemaSet();
-                set.XmlResolver = new XmlUrlResolver();
-                set.Add(PesNamespace, path);
-                set.Compile();
-                schemas = set;
-                return schemas;
+                pesSchemaLoadError = directories.Count == 0
+                    ? "Aucun dossier de schéma PES reconnu ; schéma 5.31 requis."
+                    : "Aucun schéma PES n’a pu être chargé. " + String.Join(" ", failures.ToArray());
+                return null;
             }
         }
 
@@ -268,7 +726,113 @@ namespace Oscar
                 errors.Add("XML mal forme : " + ex.Message);
             }
             if (errors.Count == 0) CheckCoherence(xml, errors);
-            return ToJson(errors);
+            return ToJson(errors, loadedPesSchemaVersion, pesSchemaWarning);
+        }
+
+        static void ValidateBudgetXml(string xml, out bool engineAvailable, out List<string> errors, out string warning)
+        {
+            errors = new List<string>();
+            warning = "";
+            engineAvailable = false;
+
+            string schemaPath = Path.Combine(BaseDir, "XSD-1.0.21", "CFU-XML", "SchemaCFU", "SchemaDocBudg", "DocumentBudgetaire.xsd");
+            if (!File.Exists(schemaPath))
+            {
+                errors.Add("Schéma XSD 1.0.21 introuvable : XSD-1.0.21\\CFU-XML\\SchemaCFU\\SchemaDocBudg\\DocumentBudgetaire.xsd.");
+                return;
+            }
+
+            XmlSchemaSet set;
+            try
+            {
+                set = GetBudgetSchemas(schemaPath);
+            }
+            catch (XmlSchemaException ex)
+            {
+                errors.Add("Schéma XSD 1.0.21 inutilisable : " + ex.Message);
+                return;
+            }
+            catch (XmlException ex)
+            {
+                errors.Add("Schéma XSD 1.0.21 illisible : " + ex.Message);
+                return;
+            }
+            catch (IOException ex)
+            {
+                errors.Add("Schéma XSD 1.0.21 inaccessible : " + ex.Message);
+                return;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                errors.Add("Accès refusé au schéma XSD 1.0.21 : " + ex.Message);
+                return;
+            }
+
+            engineAvailable = true;
+            List<string> warnings = new List<string>();
+            XmlReaderSettings settings = new XmlReaderSettings();
+            settings.Schemas = set;
+            settings.ValidationType = ValidationType.Schema;
+            settings.ValidationFlags |= XmlSchemaValidationFlags.ReportValidationWarnings;
+            settings.DtdProcessing = DtdProcessing.Prohibit;
+            settings.XmlResolver = null;
+            List<string> validationErrors = errors;
+            settings.ValidationEventHandler += delegate(object sender, ValidationEventArgs e)
+            {
+                string message = e.Message + " (ligne " + e.Exception.LineNumber + ", colonne " + e.Exception.LinePosition + ")";
+                if (e.Severity == XmlSeverityType.Error)
+                {
+                    if (validationErrors.Count < 10) validationErrors.Add("XSD : " + message);
+                }
+                else if (warnings.Count < 10)
+                {
+                    warnings.Add(message);
+                }
+            };
+            try
+            {
+                using (XmlReader reader = XmlReader.Create(new StringReader(xml), settings))
+                {
+                    bool rootChecked = false;
+                    while (reader.Read())
+                    {
+                        if (rootChecked || reader.NodeType != XmlNodeType.Element) continue;
+                        rootChecked = true;
+                        if (!set.GlobalElements.Contains(new XmlQualifiedName(reader.LocalName, reader.NamespaceURI)))
+                        {
+                            errors.Add("XSD : l'élément racine '" + reader.Name + "' n'est pas déclaré dans le schéma.");
+                            return;
+                        }
+                    }
+                }
+            }
+            catch (XmlException ex)
+            {
+                errors.Add("XML mal formé : " + ex.Message);
+                return;
+            }
+            warning = String.Join(" ", warnings.ToArray());
+        }
+
+        static XmlSchemaSet GetBudgetSchemas(string schemaPath)
+        {
+            lock (budgetSchemaLock)
+            {
+                if (budgetSchemas != null) return budgetSchemas;
+
+                List<string> loadErrors = new List<string>();
+                XmlSchemaSet set = new XmlSchemaSet();
+                set.XmlResolver = new XmlUrlResolver();
+                set.ValidationEventHandler += delegate(object sender, ValidationEventArgs e)
+                {
+                    if (e.Severity == XmlSeverityType.Error) loadErrors.Add(e.Message);
+                };
+                set.Add(null, schemaPath);
+                set.Compile();
+                if (loadErrors.Count > 0) throw new XmlSchemaException(loadErrors[0], null);
+                budgetSchemas = set;
+                return set;
+            }
         }
 
         static string V(XmlNode node)
@@ -345,7 +909,7 @@ namespace Oscar
             }
         }
 
-        static string ToJson(List<string> errors)
+        static string ToJson(List<string> errors, string schemaVersion, string warning)
         {
             StringBuilder json = new StringBuilder();
             json.Append("{\"ok\":").Append(errors.Count == 0 ? "true" : "false").Append(",\"errors\":[");
@@ -362,7 +926,8 @@ namespace Oscar
                 }
                 json.Append('"');
             }
-            return json.Append("]}").ToString();
+            return json.Append("],\"schemaVersion\":").Append(JsonText(schemaVersion))
+                .Append(",\"warning\":").Append(JsonText(warning)).Append("}").ToString();
         }
     }
 }

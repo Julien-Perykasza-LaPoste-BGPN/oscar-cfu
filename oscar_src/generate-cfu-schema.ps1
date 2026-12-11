@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 $namespace = "http://www.w3.org/2001/XMLSchema"
 $types = @{}
-$source = Join-Path $PSScriptRoot "..\schema_doc_budg_V118\SchemaDocBudg"
+$source = Join-Path $PSScriptRoot "..\OSCAR_v1\XSD-1.0.21\CFU-XML\SchemaCFU\SchemaDocBudg"
+$legacyAnnexSource = Join-Path $PSScriptRoot "..\schema_doc_budg_V118\SchemaDocBudg\Class_Annexes.xsd"
 Get-ChildItem -LiteralPath $source -Filter "*.xsd" | ForEach-Object {
     $document = New-Object System.Xml.XmlDocument
     $document.Load($_.FullName)
@@ -65,16 +66,42 @@ function Get-FieldMetadata($element) {
     return $field
 }
 
-$manager = New-Object System.Xml.XmlNamespaceManager($types["TAnnexes"].OwnerDocument.NameTable)
+$legacyDocument = New-Object System.Xml.XmlDocument
+$legacyDocument.Load($legacyAnnexSource)
+$legacyManager = New-Object System.Xml.XmlNamespaceManager($legacyDocument.NameTable)
+$legacyManager.AddNamespace("xs", $namespace)
+$legacyAnnexes = $legacyDocument.SelectSingleNode("/xs:schema/xs:complexType[@name='TAnnexes']", $legacyManager)
+$manager = New-Object System.Xml.XmlNamespaceManager($legacyDocument.NameTable)
 $manager.AddNamespace("xs", $namespace)
+$annexes = @($legacyAnnexes.SelectNodes("xs:sequence/xs:element", $manager) | ForEach-Object { Get-FieldMetadata $_ })
+foreach ($spec in @(
+    @("DATA_APCP_AGREGEES", "TAPCPAgregees", "Autorisations de programme agrégées"),
+    @("DATA_PRES_CROISEE", "TPresCroisees", "Présentation croisée")
+)) {
+    $element = $types["TAnnexes"].OwnerDocument.CreateElement("xs", "element", $namespace)
+    $element.SetAttribute("name", $spec[0])
+    $element.SetAttribute("type", $spec[1])
+    $element.SetAttribute("minOccurs", "0")
+    $annex = Get-FieldMetadata $element
+    $annex.label = $spec[2]
+    $annexes += $annex
+}
 $result = [ordered]@{
-    annexes = @($types["TAnnexes"].SelectNodes("xs:sequence/xs:element", $manager) | ForEach-Object { Get-FieldMetadata $_ })
+    annexes = $annexes
 }
 foreach ($entry in @(@("header", "TEnTeteDocBudgetaire"), @("budget", "TEnTeteBudget"), @("block", "TBlocBudget"), @("line", "TLigneBudget"))) {
     $result[$entry[0]] = @($types[$entry[1]].SelectNodes("xs:sequence/xs:element", $manager) |
-        Where-Object { $_.GetAttribute("name") -ne "PJRef" } | ForEach-Object { Get-FieldMetadata $_ })
+        Where-Object { $_.GetAttribute("name") -notin @("PJRef", "NatVote") } | ForEach-Object { Get-FieldMetadata $_ })
+}
+$result.block | Where-Object { $_.name -eq "NatVoteFonc" } | ForEach-Object {
+    $_.label = "Niveau de vote en fonctionnement"
+    $_.options = @(@{ value = "Fc"; label = "Vote au chapitre" }, @{ value = "Fa"; label = "Vote à l’article" })
+}
+$result.block | Where-Object { $_.name -eq "NatVoteInv" } | ForEach-Object {
+    $_.label = "Niveau de vote en investissement"
+    $_.options = @(@{ value = "Ic"; label = "Vote au chapitre" }, @{ value = "Ia"; label = "Vote à l’article" })
 }
 $json = $result | ConvertTo-Json -Depth 30 -Compress
-$content = "// Generated from SchemaDocBudg XSD V118; field order, types and labels follow the local schemas.`r`nconst cfuSchema = $json;`r`n"
+$content = "// Generated from XSD-1.0.21; annexes are curated because the schema accepts an unchecked wildcard.`r`nconst cfuSchema = $json;`r`n"
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot "cfu-schema.js"), $content, (New-Object Text.UTF8Encoding($false)))
 Write-Output "CFU metadata generated: $($result.annexes.Count) annex definitions."
